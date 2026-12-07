@@ -1,0 +1,6 @@
+flask
+pymysql
+cryptography
+pymupdf
+python-pptx
+gunicorn

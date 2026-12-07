@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Hub — {{ "Đăng ký" if mode == "register" else "Đăng nhập" }}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background: #ffffff;
+            color: #0f172a;
+            overflow: hidden;
+        }
+
+        .left-pane {
+            display: flex;
+            flex-direction: column;
+            padding: 32px 48px;
+            background: #ffffff;
+            overflow-y: auto;
+        }
+
+        .brand-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.1rem;
+            letter-spacing: -0.3px;
+            color: #0f172a;
+        }
+
+        .brand-icon {
+            width: 30px;
+            height: 30px;
+            background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+            color: #ffffff;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.92rem;
+            box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+        }
+
+        .form-wrapper {
+            margin: auto;
+            width: 100%;
+            max-width: 360px;
+            padding: 24px 0;
+        }
+
+        .title-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .title-row h1 {
+            font-size: 1.65rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            color: #0f172a;
+        }
+
+        .switch-prompt {
+            font-size: 0.82rem;
+            color: #64748b;
+        }
+
+        .switch-prompt a {
+            color: #4f46e5;
+            font-weight: 600;
+            text-decoration: none;
+            margin-left: 4px;
+        }
+        .switch-prompt a:hover { text-decoration: underline; }
+
+        .error-box {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            margin-bottom: 16px;
+        }
+
+        .input-group {
+            margin-bottom: 14px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            font-size: 0.92rem;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .input-group input::placeholder {
+            color: #94a3b8;
+        }
+
+        .input-group input:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .btn-primary-dark {
+            width: 100%;
+            background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+            color: #ffffff;
+            border: none;
+            padding: 12px;
+            border-radius: 9px;
+            font-size: 0.94rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 6px;
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.28);
+            transition: filter 0.16s ease, transform 0.1s ease;
+        }
+
+        .btn-primary-dark:hover {
+            filter: brightness(1.06);
+        }
+
+        .btn-primary-dark:active {
+            transform: scale(0.99);
+        }
+
+        .divider-or {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.8rem;
+            margin: 22px 0;
+        }
+        .divider-or::before, .divider-or::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .divider-or:not(:empty)::before { margin-right: 12px; }
+        .divider-or:not(:empty)::after { margin-left: 12px; }
+
+        .helper-note {
+            font-size: 0.82rem;
+            color: #64748b;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        .right-pane {
+            position: relative;
+            background-color: #0f172a;
+            background-image:
+                linear-gradient(to top, rgba(15, 23, 42, 0.88) 0%, rgba(15, 23, 42, 0.35) 55%, rgba(15, 23, 42, 0.2) 100%),
+                url("{{ url_for('static', filename='images/uwe-bristol.jpg') }}"),
+                url("https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1400&q=80");
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 52px;
+            color: #ffffff;
+        }
+
+        .campus-badge {
+            display: inline-block;
+            width: fit-content;
+            padding: 5px 13px;
+            background: rgba(79, 70, 229, 0.35);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 99px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            margin-bottom: 16px;
+        }
+
+        .right-pane h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            line-height: 1.3;
+            letter-spacing: -0.4px;
+            margin-bottom: 12px;
+            max-width: 480px;
+        }
+
+        .right-pane p {
+            font-size: 0.94rem;
+            line-height: 1.65;
+            color: #cbd5e1;
+            max-width: 460px;
+        }
+
+        @media (max-width: 860px) {
+            body { grid-template-columns: 1fr; }
+            .right-pane { display: none; }
+            .left-pane { padding: 24px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="left-pane">
+        <div class="brand-header">
+            <div class="brand-icon">S</div>
+            <span>Study Hub</span>
+        </div>
+
+        <div class="form-wrapper">
+            <div class="title-row">
+                <h1>{{ "Sign Up" if mode == "register" else "Sign In" }}</h1>
+                <div class="switch-prompt">
+                    {% if mode == "register" %}
+                        Đã có tài khoản? <a href="/login">Sign In</a>
+                    {% else %}
+                        Chưa có tài khoản? <a href="/register">Sign Up</a>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if error %}
+            <div class="error-box">{{ error }}</div>
+            {% endif %}
+
+            <form method="POST" action="{{ '/register' if mode == 'register' else '/login' }}">
+                {% if mode == "register" %}
+                <div class="input-group">
+                    <input type="text" name="full_name" required placeholder="Họ và tên hiển thị">
+                </div>
+                {% endif %}
+
+                <div class="input-group">
+                    <input type="text" name="username" required placeholder="Tên đăng nhập">
+                </div>
+
+                <div class="input-group">
+                    <input type="password" name="password" required placeholder="Mật khẩu">
+                </div>
+
+                <button type="submit" class="btn-primary-dark">
+                    {{ "Tạo tài khoản" if mode == "register" else "Sign In" }}
+                </button>
+            </form>
+
+            <div class="divider-or">hoặc</div>
+
+            <p class="helper-note">
+                Lưu trữ bài giảng, thẻ ghi chú nhanh và lịch trình học tập đồng bộ trên một không gian duy nhất.
+            </p>
+        </div>
+    </div>
+
+    <div class="right-pane">
+        <span class="campus-badge">UWE Bristol • Academic Workspace</span>
+        <h2>Không gian học tập & quản lý tài liệu cá nhân</h2>
+        <p>
+            Tổ chức slide môn học theo từng chương, ghi chú ý tưởng tức thì và theo dõi tiến độ công việc mỗi ngày.
+        </p>
+    </div>
+</body>
+</html>

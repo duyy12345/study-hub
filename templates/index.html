@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Hub — Thư viện Bài giảng</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .app-shell {
+            flex: 1;
+            display: flex;
+            height: calc(100vh - 56px);
+            overflow: hidden;
+        }
+
+        .library-drawer {
+            width: 315px;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .library-drawer.collapsed {
+            width: 0;
+            border-right: none;
+            opacity: 0;
+        }
+
+        .drawer-top {
+            padding: 16px 18px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .drawer-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .drawer-title-row h2 {
+            font-size: 0.98rem;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+            color: #0f172a;
+        }
+
+        .progress-card {
+            background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 100%);
+            border: 1px solid #c7d2fe;
+            border-radius: 12px;
+            padding: 11px 13px;
+        }
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #3730a3;
+            margin-bottom: 6px;
+        }
+        .progress-track {
+            height: 7px;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4f46e5, #06b6d4);
+            border-radius: 99px;
+            transition: width 0.35s ease;
+        }
+
+        .search-input-wrap {
+            position: relative;
+        }
+        .search-input-wrap input {
+            width: 100%;
+            padding: 8px 12px 8px 32px;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            font-size: 0.84rem;
+            background: #f8fafc;
+            color: #0f172a;
+            outline: none;
+            transition: all 0.18s ease;
+        }
+        .search-input-wrap input:focus {
+            background: #ffffff;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08);
+        }
+        .search-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.82rem;
+            color: #94a3b8;
+            pointer-events: none;
+        }
+
+        .drawer-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 14px 24px;
+        }
+
+        .subject-block {
+            margin-bottom: 18px;
+        }
+        .subject-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 6px;
+            margin-bottom: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #4f46e5;
+        }
+        .subject-count {
+            background: #eef2ff;
+            color: #4f46e5;
+            padding: 1px 8px;
+            border-radius: 99px;
+            font-size: 0.7rem;
+        }
+
+        .lec-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: #ffffff;
+            cursor: pointer;
+            margin-bottom: 4px;
+            transition: all 0.16s ease;
+        }
+        .lec-card:hover {
+            background: #f8fafc;
+            border-color: #e2e8f0;
+        }
+        .lec-card.active {
+            background: #eef2ff;
+            border-color: #a5b4fc;
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.08);
+        }
+
+        .file-type-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.68rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            letter-spacing: 0.3px;
+        }
+        .type-pdf { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+        .type-pptx { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+        .type-none { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+
+        .lec-card-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .lec-card-title {
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: #1e293b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: block;
+        }
+        .lec-card.active .lec-card-title {
+            color: #3730a3;
+        }
+        .lec-card.done .lec-card-title {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+        .lec-card-sub {
+            font-size: 0.74rem;
+            color: #94a3b8;
+            display: block;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .btn-del-lec {
+            opacity: 0;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 4px;
+            font-size: 0.85rem;
+            border-radius: 6px;
+            transition: all 0.15s;
+        }
+        .lec-card:hover .btn-del-lec { opacity: 1; }
+        .btn-del-lec:hover { background: #fee2e2; color: #dc2626; }
+
+        /* Reader Area */
+        .reader-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .reader-toolbar {
+            height: 54px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .reader-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .btn-toggle-drawer {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #475569;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            transition: all 0.15s;
+            flex-shrink: 0;
+        }
+        .btn-toggle-drawer:hover {
+            background: #eef2ff;
+            border-color: #c7d2fe;
+            color: #4f46e5;
+        }
+
+        .breadcrumb-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .subject-pill-tag {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 99px;
+            background: #eef2ff;
+            color: #4f46e5;
+            border: 1px solid #c7d2fe;
+            white-space: nowrap;
+        }
+        .active-lec-heading {
+            font-size: 0.94rem;
+            font-weight: 600;
+            color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .reader-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .segmented-control {
+            display: flex;
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        .seg-btn {
+            padding: 4px 11px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            border: none;
+            background: transparent;
+            color: #64748b;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .seg-btn.active {
+            background: #ffffff;
+            color: #4f46e5;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+
+        .reader-canvas {
+            flex: 1;
+            padding: 16px 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .document-frame {
+            flex: 1;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+            position: relative;
+        }
+
+        .hero-empty {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 32px;
+        }
+        .hero-icon-circle {
+            width: 60px;
+            height: 60px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 100%);
+            border: 1px solid #c7d2fe;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            margin-bottom: 14px;
+        }
+        .hero-empty h3 {
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 6px;
+        }
+        .hero-empty p {
+            font-size: 0.87rem;
+            color: #64748b;
+            max-width: 390px;
+            line-height: 1.6;
+            margin-bottom: 18px;
+        }
+
+        /* Upload Modal */
+        .upload-modal-card {
+            background: #ffffff;
+            border-radius: 16px;
+            width: 480px;
+            max-width: 94vw;
+            padding: 26px;
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
+        }
+        .modal-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        .modal-top h3 { font-size: 1.08rem; font-weight: 700; color: #0f172a; }
+
+        .form-section { margin-bottom: 16px; }
+        .form-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+        .link-action {
+            color: #4f46e5;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .link-action:hover { text-decoration: underline; }
+
+        .subject-chip-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .sub-choice {
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .sub-choice:hover { border-color: #a5b4fc; color: #4f46e5; }
+        .sub-choice.selected {
+            background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+            color: #ffffff;
+            border-color: transparent;
+        }
+
+        .dropzone-modern {
+            border: 1.5px dashed #a5b4fc;
+            border-radius: 12px;
+            padding: 26px 16px;
+            text-align: center;
+            background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .dropzone-modern:hover, .dropzone-modern.dragover {
+            border-color: #4f46e5;
+            background: #e0e7ff;
+        }
+        .dz-badge {
+            display: inline-block;
+            padding: 4px 11px;
+            background: #4f46e5;
+            border-radius: 99px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 8px;
+        }
+        .dz-main { font-size: 0.88rem; font-weight: 600; color: #0f172a; }
+        .dz-hint { font-size: 0.78rem; color: #64748b; margin-top: 3px; }
+
+        .selected-file-card {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            border-radius: 10px;
+        }
+        .sfc-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .sfc-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1e1b4b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sfc-size { font-size: 0.75rem; color: #4f46e5; }
+
+        .clean-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            font-size: 0.88rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .clean-input:focus { border-color: #4f46e5; }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="top-left">
+            <span class="brand">Study Hub</span>
+            <span class="divider">/</span>
+            <span style="font-size: 0.87rem; color: #64748b;">{{ session.get('full_name', '') }}</span>
+        </div>
+
+        <nav class="nav-links">
+            <a href="/" class="active">Bài giảng</a>
+            <a href="/notes">Ghi chú</a>
+            <a href="/calendar">Lịch</a>
+            <a href="/logout" class="logout-link">Thoát</a>
+        </nav>
+    </header>
+
+    <div class="app-shell">
+        <aside class="library-drawer" id="libraryDrawer">
+            <div class="drawer-top">
+                <div class="drawer-title-row">
+                    <h2>Tài liệu học tập</h2>
+                    <button class="btn-dark btn-xs" onclick="openUploadModal()">+ Tải lên</button>
+                </div>
+
+                {% set total_lecs = lectures | length %}
+                {% set done_lecs = lectures | selectattr('is_reviewed', 'equalto', 1) | list | length %}
+                {% set pct = ((done_lecs / total_lecs) * 100) | round | int if total_lecs > 0 else 0 %}
+
+                <div class="progress-card">
+                    <div class="progress-meta">
+                        <span>Tiến độ ôn tập</span>
+                        <span id="progressCounter">{{ done_lecs }}/{{ total_lecs }} bài ({{ pct }}%)</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progressBarFill" style="width: {{ pct }}%;"></div>
+                    </div>
+                </div>
+
+                <div class="search-input-wrap">
+                    <span class="search-icon">⌕</span>
+                    <input type="text" id="searchLectureInput" placeholder="Tìm tên môn hoặc chương..." onkeyup="filterLectures()">
+                </div>
+            </div>
+
+            <div class="drawer-scroll" id="drawerList">
+                {% for sub in subjects %}
+                {% set sub_lecs = lectures | selectattr('subject_id', 'equalto', sub.id) | list %}
+                <div class="subject-block" data-sub-name="{{ sub.name | lower }}">
+                    <div class="subject-heading">
+                        <span>{{ sub.name }}</span>
+                        <span class="subject-count">{{ sub_lecs | length }}</span>
+                    </div>
+
+                    {% for lec in sub_lecs %}
+                    {% set ext = lec.file_name.rsplit('.', 1)[-1].lower() if lec.file_name else 'none' %}
+                    <div class="lec-card {% if lec.is_reviewed %}done{% endif %}"
+                         id="lec-card-{{ lec.id }}"
+                         data-title="{{ lec.title | lower }}"
+                         data-sub-name="{{ sub.name }}"
+                         onclick="loadLecture({{ lec.id }}, '{{ sub.name }}')">
+
+                        <div class="file-type-icon type-{{ ext }}">
+                            {{ ext | upper if ext != 'none' else 'DOC' }}
+                        </div>
+
+                        <div class="lec-card-info">
+                            <span class="lec-card-title">{{ lec.title }}</span>
+                            <span class="lec-card-sub">{{ lec.file_name or 'Ghi chú văn bản' }}</span>
+                        </div>
+
+                        <button class="btn-del-lec" onclick="deleteLecture(event, {{ lec.id }})" title="Xóa bài giảng">✕</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="text-align: center; padding: 36px 12px; color: #94a3b8; font-size: 0.85rem; line-height: 1.6;">
+                    Thư viện đang trống.<br>Bấm <b>+ Tải lên</b> để thêm slide đầu tiên.
+                </div>
+                {% endfor %}
+            </div>
+        </aside>
+
+        <main class="reader-area">
+            <div class="reader-toolbar">
+                <div class="reader-left">
+                    <button class="btn-toggle-drawer" onclick="toggleDrawer()" title="Thu gọn / Mở rộng danh sách">◧</button>
+                    <div class="breadcrumb-title">
+                        <span class="subject-pill-tag" id="activeSubjectBadge" style="display: none;"></span>
+                        <span class="active-lec-heading" id="currentLectureTitle">Chưa chọn bài giảng</span>
+                    </div>
+                </div>
+
+                <div class="reader-actions" id="readerActions" style="display: none;">
+                    <label class="review-check" style="margin-right: 6px;">
+                        <input type="checkbox" id="reviewCheckbox" onchange="toggleCurrentReview()">
+                        <span>Đã ôn xong</span>
+                    </label>
+
+                    <div class="segmented-control" id="viewSwitcher" style="display: none;">
+                        <button class="seg-btn active" id="segPdf" onclick="switchSlideView('pdf')">Slide gốc</button>
+                        <button class="seg-btn" id="segText" onclick="switchSlideView('text')">Văn bản</button>
+                    </div>
+
+                    <button class="btn-ghost btn-xs" id="btnCopyText" onclick="copySlideText()">Copy Text</button>
+                    <a class="btn-dark btn-xs" id="btnDownloadOriginal" style="text-decoration: none;" href="#">↓ Tải về</a>
+                </div>
+            </div>
+
+            <div class="reader-canvas">
+                <div class="document-frame">
+                    <div class="hero-empty" id="emptySlideHint">
+                        <div class="hero-icon-circle">📑</div>
+                        <h3>Sẵn sàng học tập</h3>
+                        <p>Chọn một bài giảng từ danh sách bên trái để xem trực tiếp slide, trích xuất văn bản hoặc tải file gốc về máy.</p>
+                        <button class="btn-dark" onclick="openUploadModal()">+ Tải lên bài giảng mới</button>
+                    </div>
+
+                    <iframe id="pdfFrame" style="display: none; width: 100%; height: 100%; border: none;"></iframe>
+                    <pre id="extractedTextBox" style="display: none;"></pre>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal" id="lectureModal">
+        <div class="upload-modal-card">
+            <div class="modal-top">
+                <h3>Tải lên tài liệu bài giảng</h3>
+                <button type="button" class="btn-ghost btn-xs" onclick="toggleModal('lectureModal')">✕</button>
+            </div>
+
+            <form id="lectureForm" enctype="multipart/form-data">
+                <input type="hidden" name="subject_id" id="selectedSubjectId" value="{{ subjects[0].id if subjects else '' }}">
+
+                <div class="form-section">
+                    <div class="form-label">
+                        <span>1. Chọn môn học</span>
+                        <span class="link-action" id="toggleNewSubLink" onclick="toggleNewSubForm()">+ Tạo môn học mới</span>
+                    </div>
+
+                    <div class="subject-chip-selector" id="subjectChipList">
+                        {% for sub in subjects %}
+                        <button type="button"
+                                class="sub-choice {% if loop.first %}selected{% endif %}"
+                                data-id="{{ sub.id }}"
+                                onclick="selectSubjectChip({{ sub.id }}, this)">
+                            {{ sub.name }}
+                        </button>
+                        {% endfor %}
+                    </div>
+
+                    <div id="newSubInline" style="display: {{ 'flex' if not subjects else 'none' }}; gap: 8px; margin-top: 8px;">
+                        <input type="text" id="newSubNameInput" class="clean-input" placeholder="Nhập tên môn học (VD: Trí tuệ nhân tạo)...">
+                        <button type="button" class="btn-dark" onclick="createNewSubject()">Thêm</button>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-label">
+                        <span>2. Đính kèm Slide (.pdf hoặc .pptx)</span>
+                    </div>
+                    <input type="file" name="slide_file" id="slideFileInput" accept=".pdf,.pptx" hidden>
+
+                    <div class="dropzone-modern" id="dropZone" onclick="document.getElementById('slideFileInput').click()">
+                        <span class="dz-badge">PDF • PPTX</span>
+                        <div class="dz-main">Kéo thả tài liệu vào đây hoặc bấm để duyệt file</div>
+                        <div class="dz-hint">Lưu trực tiếp vào cơ sở dữ liệu • Tối đa 50MB</div>
+                    </div>
+
+                    <div class="selected-file-card" id="selectedFileCard">
+                        <div class="sfc-left">
+                            <div class="file-type-icon type-pdf" id="sfcIcon">PDF</div>
+                            <div style="min-width: 0;">
+                                <div class="sfc-name" id="sfcName">file.pdf</div>
+                                <div class="sfc-size" id="sfcSize">0 MB</div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-ghost btn-xs" onclick="clearSelectedFile()">Đổi file</button>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-label">
+                        <span>3. Tên bài giảng / Chương</span>
+                    </div>
+                    <input type="text" name="title" id="lectureTitleInput" class="clean-input" required placeholder="VD: Chương 1 — Giới thiệu tổng quan">
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-ghost" onclick="toggleModal('lectureModal')">Hủy</button>
+                    <button type="submit" class="btn-dark" id="btnUploadLecture">Lưu bài giảng</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
