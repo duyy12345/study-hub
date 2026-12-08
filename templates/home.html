@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study-Hub — Trang chủ & Hướng dẫn</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        body {
+            overflow-y: auto;
+            height: auto;
+            min-height: 100vh;
+        }
+
+        .home-container {
+            max-width: 1120px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 48px 24px 80px;
+        }
+
+        /* Hero Section giống mẫu Study-Hub */
+        .hero-section {
+            text-align: center;
+            max-width: 720px;
+            margin: 12px auto 52px;
+        }
+
+        .pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: #cbd5e1;
+            margin-bottom: 22px;
+        }
+        .pill-badge span { color: var(--accent-blue); }
+
+        .hero-section h1 {
+            font-size: 2.75rem;
+            font-weight: 800;
+            line-height: 1.18;
+            letter-spacing: -1px;
+            color: #ffffff;
+            margin-bottom: 16px;
+        }
+        .hero-section h1 .highlight {
+            color: var(--accent-blue);
+            display: block;
+        }
+
+        .hero-section p {
+            font-size: 1.02rem;
+            line-height: 1.65;
+            color: var(--text-muted);
+            margin-bottom: 28px;
+        }
+
+        .hero-cta-row {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* Thống kê nhanh tài khoản */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 44px;
+        }
+        @media (max-width: 680px) { .stats-bar { grid-template-columns: 1fr; } }
+
+        .stat-box {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 20px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .stat-label { font-size: 0.84rem; color: var(--text-muted); margin-bottom: 4px; }
+        .stat-val { font-size: 1.65rem; font-weight: 700; color: #ffffff; }
+        .stat-link {
+            font-size: 0.82rem;
+            color: var(--accent-blue);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .stat-link:hover { text-decoration: underline; }
+
+        /* Feature Showcase Cards (Bố cục chia 2 cột giống ảnh mẫu) */
+        .feature-showcase {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 36px;
+            margin-bottom: 24px;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 32px;
+            align-items: center;
+            transition: border-color 0.2s ease;
+        }
+        .feature-showcase:hover {
+            border-color: var(--border-accent);
+        }
+        @media (max-width: 820px) {
+            .feature-showcase { grid-template-columns: 1fr; padding: 26px; }
+        }
+
+        .feature-icon-box {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: var(--accent-blue-solid);
+            color: #0b0f17;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+
+        .feature-showcase h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 10px;
+            letter-spacing: -0.4px;
+        }
+
+        .feature-desc {
+            font-size: 0.94rem;
+            line-height: 1.65;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        .guide-checklist {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            margin-bottom: 24px;
+        }
+        .guide-checklist li {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: #cbd5e1;
+            line-height: 1.5;
+        }
+        .check-circle {
+            width: 19px;
+            height: 19px;
+            border-radius: 50%;
+            border: 1.5px solid var(--accent-blue);
+            color: var(--accent-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.68rem;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        /* Khung minh họa bên phải mỗi Feature Card */
+        .preview-panel {
+            background: #0d121c;
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+        .preview-icon-badge {
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            background: rgba(96, 165, 250, 0.12);
+            color: var(--accent-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+        }
+        .preview-label {
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <a href="/" class="top-left">
+            <div class="brand-badge">S</div>
+            <span class="brand">Study<span>-Hub</span></span>
+        </a>
+
+        <nav class="nav-links">
+            <a href="/" class="active">Trang chủ</a>
+            <a href="/lectures">Bài giảng</a>
+            <a href="/notes">Ghi chú</a>
+            <a href="/calendar">Lịch</a>
+            <a href="/logout" class="logout-link">Thoát</a>
+        </nav>
+    </header>
+
+    <main class="home-container">
+        <!-- HERO SECTION -->
+        <section class="hero-section">
+            <div class="pill-badge"><span>✦</span> Xin chào, {{ session.get('full_name', 'bạn') }}</div>
+            <h1>
+                Không gian học tập tập trung
+                <span class="highlight">Khoa học & Hiệu quả</span>
+            </h1>
+            <p>
+                Hướng dẫn nhanh cách sử dụng các công cụ trên Study-Hub để quản lý slide bài giảng,
+                ghi chú ý tưởng và theo dõi lịch trình ôn tập mỗi ngày.
+            </p>
+            <div class="hero-cta-row">
+                <a href="/lectures" class="btn-dark" style="text-decoration: none; padding: 11px 22px; font-size: 0.92rem;">Mở kho Bài giảng →</a>
+                <a href="/notes" class="btn-ghost" style="text-decoration: none; padding: 11px 20px; font-size: 0.92rem;">Tạo Ghi chú nhanh</a>
+            </div>
+        </section>
+
+        <!-- THỐNG KÊ NHANH -->
+        <section class="stats-bar">
+            <div class="stat-box">
+                <div>
+                    <div class="stat-label">Tài liệu bài giảng</div>
+                    <div class="stat-val">{{ lec_count }}</div>
+                </div>
+                <a href="/lectures" class="stat-link">Xem tất cả →</a>
+            </div>
+            <div class="stat-box">
+                <div>
+                    <div class="stat-label">Thẻ ghi chú đã lưu</div>
+                    <div class="stat-val">{{ note_count }}</div>
+                </div>
+                <a href="/notes" class="stat-link">Mở ghi chú →</a>
+            </div>
+            <div class="stat-box">
+                <div>
+                    <div class="stat-label">Công việc chưa xong</div>
+                    <div class="stat-val">{{ pending_tasks }}</div>
+                </div>
+                <a href="/calendar" class="stat-link">Xem lịch →</a>
+            </div>
+        </section>
+
+        <!-- HƯỚNG DẪN TÍNH NĂNG 1: BÀI GIẢNG -->
+        <section class="feature-showcase">
+            <div>
+                <div class="feature-icon-box">📑</div>
+                <h2>1. Quản lý & Đọc Slide Bài giảng</h2>
+                <p class="feature-desc">
+                    Lưu trữ toàn bộ file PDF và PowerPoint trực tiếp trên đám mây để mở xem lại bất cứ lúc nào mà không sợ thất lạc file.
+                </p>
+                <ul class="guide-checklist">
+                    <li><span class="check-circle">✓</span><span>Vào tab <b>Bài giảng</b>, bấm <b>+ Tải lên</b> để tạo môn học và kéo thả file (.pdf, .pptx).</span></li>
+                    <li><span class="check-circle">✓</span><span>Chuyển đổi linh hoạt giữa chế độ xem <b>Slide gốc</b> và <b>Văn bản trích xuất</b> để copy nhanh.</span></li>
+                    <li><span class="check-circle">✓</span><span>Tick chọn <b>Đã ôn xong</b> để hệ thống tự động tính phần trăm tiến độ từng môn.</span></li>
+                </ul>
+                <a href="/lectures" class="btn-dark" style="text-decoration: none; display: inline-block;">Đi tới tab Bài giảng</a>
+            </div>
+            <div class="preview-panel">
+                <div class="preview-icon-badge">📑</div>
+                <div class="preview-label">Thư viện Slide PDF & PPTX</div>
+            </div>
+        </section>
+
+        <!-- HƯỚNG DẪN TÍNH NĂNG 2: GHI CHÚ -->
+        <section class="feature-showcase">
+            <div>
+                <div class="feature-icon-box">📝</div>
+                <h2>2. Ghi chú nhanh kiểu Google Keep</h2>
+                <p class="feature-desc">
+                    Ghi lại công thức, ý tưởng hoặc tóm tắt kiến thức quan trọng dưới dạng các thẻ màu trực quan.
+                </p>
+                <ul class="guide-checklist">
+                    <li><span class="check-circle">✓</span><span>Vào tab <b>Ghi chú</b>, nhập tiêu đề và nội dung ở khung trên cùng rồi bấm <b>Lưu thẻ</b>.</span></li>
+                    <li><span class="check-circle">✓</span><span>Phân loại ghi chú bằng 6 màu nền pastel và bấm <b>Ghim</b> để giữ thẻ quan trọng lên đầu.</span></li>
+                    <li><span class="check-circle">✓</span><span>Nhấp vào bất kỳ thẻ nào để chỉnh sửa nội dung hoặc tìm kiếm tức thì theo từ khóa.</span></li>
+                </ul>
+                <a href="/notes" class="btn-dark" style="text-decoration: none; display: inline-block;">Đi tới tab Ghi chú</a>
+            </div>
+            <div class="preview-panel">
+                <div class="preview-icon-badge">📝</div>
+                <div class="preview-label">Không gian Thẻ Ghi chú Nhanh</div>
+            </div>
+        </section>
+
+        <!-- HƯỚNG DẪN TÍNH NĂNG 3: LỊCH -->
+        <section class="feature-showcase">
+            <div>
+                <div class="feature-icon-box">📅</div>
+                <h2>3. Lịch trình & Công việc hàng ngày</h2>
+                <p class="feature-desc">
+                    Lên kế hoạch ôn thi, đặt deadline bài tập và liên kết trực tiếp công việc với bài giảng tương ứng.
+                </p>
+                <ul class="guide-checklist">
+                    <li><span class="check-circle">✓</span><span>Vào tab <b>Lịch</b>, bấm chọn một ngày bất kỳ trên lịch tháng bên trái.</span></li>
+                    <li><span class="check-circle">✓</span><span>Gõ tên công việc ở cột bên phải, chọn giờ và gắn kèm <b>Bài giảng</b> cần ôn rồi nhấn Enter.</span></li>
+                    <li><span class="check-circle">✓</span><span>Bấm trực tiếp vào liên kết bài giảng trên công việc để mở ngay slide cần học.</span></li>
+                </ul>
+                <a href="/calendar" class="btn-dark" style="text-decoration: none; display: inline-block;">Đi tới tab Lịch</a>
+            </div>
+            <div class="preview-panel">
+                <div class="preview-icon-badge">📅</div>
+                <div class="preview-label">Lập kế hoạch & Theo dõi Deadline</div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

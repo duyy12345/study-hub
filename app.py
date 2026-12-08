@@ -133,7 +133,32 @@ def logout():
 
 @app.route("/")
 @login_required
-def index():
+def home():
+    uid = session["user_id"]
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT COUNT(*) AS total FROM lectures WHERE user_id = %s", (uid,))
+    lec_count = cursor.fetchone()["total"]
+
+    cursor.execute("SELECT COUNT(*) AS total FROM keep_notes WHERE user_id = %s", (uid,))
+    note_count = cursor.fetchone()["total"]
+
+    cursor.execute("SELECT COUNT(*) AS total FROM tasks WHERE user_id = %s AND is_done = 0", (uid,))
+    pending_tasks = cursor.fetchone()["total"]
+
+    conn.close()
+    return render_template(
+        "home.html",
+        lec_count=lec_count,
+        note_count=note_count,
+        pending_tasks=pending_tasks
+    )
+
+
+@app.route("/lectures")
+@login_required
+def lectures_page():
     uid = session["user_id"]
     conn = get_db_connection()
     cursor = conn.cursor()
