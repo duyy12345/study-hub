@@ -1,30 +1,43 @@
 import io
+import json
 import os
+import threading
+import time
+from datetime import datetime, timedelta, timezone
 from functools import wraps
+
 import pymupdf
-from pptx import Presentation
+import requests
 from flask import (
     Flask, render_template, request, jsonify,
     redirect, url_for, session, send_file
 )
+from google import genai
+from pptx import Presentation
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
+
 from database import get_db_connection, init_db
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "study-hub-secret-key-2026")
-app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50MB max upload
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
 ALLOWED_EXTENSIONS = {"pdf", "pptx"}
+
+VN_TZ = timezone(timedelta(hours=7))
 
 with app.app_context():
     init_db()
+
+
+def vn_now():
+    return datetime.now(VN_TZ)
 
 
 def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
-# Tìm và thay thế hàm extract_slide_text_from_bytes trong app.py
 def extract_slide_text_from_bytes(file_bytes, ext):
     extracted = []
     try:
@@ -34,7 +47,6 @@ def extract_slide_text_from_bytes(file_bytes, ext):
                 text = page.get_text("text").strip()
                 extracted.append(f"--- Slide {idx} ---\n{text if text else '(Trang hình ảnh)'}")
             doc.close()
-
         elif ext == "pptx":
             prs = Presentation(io.BytesIO(file_bytes))
             for idx, slide in enumerate(prs.slides, start=1):
@@ -49,6 +61,27 @@ def extract_slide_text_from_bytes(file_bytes, ext):
     return "\n\n".join(extracted) if extracted else "Không tìm thấy văn bản trong slide."
 
 
+def get_gemini_client():
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    return genai.Client(api_key=api_key)
+
+
+def send_telegram_message(chat_id, text):
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token or not chat_id:
+        return False, "Thiếu TELEGRAM_BOT_TOKEN trên server hoặc chưa nhập Chat ID."
+    try:
+        url = f"https://api.telegram.org/bot{token}/sendMessage"
+        resp = requests.post(url, json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"}, timeout=10)
+        if resp.ok:
+            return True, "Đã gửi thông báo Telegram."
+        return False, f"Lỗi Telegram API: {resp.text}"
+    except Exception as e:
+        return False, str(e)
+
+
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -60,12 +93,57 @@ def login_required(f):
     return decorated
 
 
+# ==================== BACKGROUND TELEGRAM REMINDER WORKER ====================
+
+def telegram_reminder_loop():
+    while True:
+        try:
+            now = vn_now()
+            today_str = now.strftime("%Y-%m-%d")
+            current_hm = now.strftime("%H:%M")
+            soon_hm = (now + timedelta(minutes=15)).strftime("%H:%M")
+
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT tasks.id, tasks.title, tasks.start_time, users.telegram_chat_id
+                FROM tasks
+                JOIN users ON tasks.user_id = users.id
+                WHERE tasks.due_date = %s
+                  AND tasks.is_done = 0
+                  AND tasks.notified = 0
+                  AND tasks.start_time IS NOT NULL
+                  AND tasks.start_time != ''
+                  AND users.telegram_chat_id IS NOT NULL
+                  AND users.telegram_chat_id != ''
+            """, (today_str,))
+            due_tasks = cursor.fetchall()
+
+            for t in due_tasks:
+                st = t["start_time"]
+                if current_hm <= st <= soon_hm:
+                    clean_title = t["title"].split("] ", 1)[-1] if "] " in t["title"] else t["title"]
+                    msg = f"⏰ <b>Nhắc lịch Study Hub</b>\nCông việc: <b>{clean_title}</b>\nGiờ bắt đầu: <code>{st}</code>"
+                    ok, _ = send_telegram_message(t["telegram_chat_id"], msg)
+                    if ok:
+                        cursor.execute("UPDATE tasks SET notified = 1 WHERE id = %s", (t["id"],))
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+        time.sleep(60)
+
+
+if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+    threading.Thread(target=telegram_reminder_loop, daemon=True).start()
+
+
 # ==================== AUTHENTICATION ====================
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if "user_id" in session:
-        return redirect(url_for("index"))
+        return redirect(url_for("home"))
 
     error = None
     if request.method == "POST":
@@ -81,7 +159,7 @@ def login():
         if user and check_password_hash(user["password_hash"], password):
             session["user_id"] = user["id"]
             session["full_name"] = user["full_name"]
-            return redirect(url_for("index"))
+            return redirect(url_for("home"))
         error = "Tên đăng nhập hoặc mật khẩu không đúng."
 
     return render_template("login.html", mode="login", error=error)
@@ -90,7 +168,7 @@ def login():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if "user_id" in session:
-        return redirect(url_for("index"))
+        return redirect(url_for("home"))
 
     error = None
     if request.method == "POST":
@@ -116,7 +194,7 @@ def register():
                 session["user_id"] = cursor.lastrowid
                 session["full_name"] = full_name
                 conn.close()
-                return redirect(url_for("index"))
+                return redirect(url_for("home"))
             conn.close()
 
     return render_template("login.html", mode="register", error=error)
@@ -134,6 +212,7 @@ def logout():
 @login_required
 def home():
     uid = session["user_id"]
+    today_str = vn_now().strftime("%Y-%m-%d")
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -146,12 +225,16 @@ def home():
     cursor.execute("SELECT COUNT(*) AS total FROM tasks WHERE user_id = %s AND is_done = 0", (uid,))
     pending_tasks = cursor.fetchone()["total"]
 
+    cursor.execute("SELECT COUNT(*) AS total FROM flashcards WHERE user_id = %s AND next_review_date <= %s", (uid, today_str))
+    due_cards = cursor.fetchone()["total"]
+
     conn.close()
     return render_template(
         "home.html",
         lec_count=lec_count,
         note_count=note_count,
-        pending_tasks=pending_tasks
+        pending_tasks=pending_tasks,
+        due_cards=due_cards
     )
 
 
@@ -205,7 +288,56 @@ def calendar_page():
     return render_template("calendar.html", lectures=lectures)
 
 
-# ==================== API SUBJECTS & LECTURES (MYSQL LONGBLOB) ====================
+@app.route("/pomodoro")
+@login_required
+def pomodoro_page():
+    uid = session["user_id"]
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM subjects WHERE user_id = %s ORDER BY name ASC", (uid,))
+    subjects = cursor.fetchall()
+    conn.close()
+    return render_template("pomodoro.html", subjects=subjects)
+
+
+@app.route("/flashcards")
+@login_required
+def flashcards_page():
+    uid = session["user_id"]
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM subjects WHERE user_id = %s ORDER BY name ASC", (uid,))
+    subjects = cursor.fetchall()
+    cursor.execute("""
+        SELECT lectures.id, lectures.title, subjects.name AS subject_name
+        FROM lectures
+        JOIN subjects ON lectures.subject_id = subjects.id
+        WHERE lectures.user_id = %s
+        ORDER BY lectures.id DESC
+    """, (uid,))
+    lectures = cursor.fetchall()
+    conn.close()
+    return render_template("flashcards.html", subjects=subjects, lectures=lectures)
+
+
+@app.route("/telegram")
+@login_required
+def telegram_page():
+    uid = session["user_id"]
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT telegram_chat_id FROM users WHERE id = %s", (uid,))
+    row = cursor.fetchone()
+    conn.close()
+    bot_configured = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+    return render_template(
+        "telegram.html",
+        chat_id=(row["telegram_chat_id"] if row and row["telegram_chat_id"] else ""),
+        bot_configured=bot_configured
+    )
+
+
+# ==================== API SUBJECTS & LECTURES ====================
 
 @app.route("/api/subjects", methods=["POST"])
 @login_required
@@ -281,7 +413,6 @@ def get_lecture_detail(lecture_id):
 
     if not lecture:
         return jsonify({"error": "Không tìm thấy bài giảng"}), 404
-
     return jsonify(lecture)
 
 
@@ -342,6 +473,326 @@ def delete_lecture(lecture_id):
     return jsonify({"status": "deleted"})
 
 
+# ==================== FEATURE 1: AI SLIDE TUTOR & AUTO-QUIZ ====================
+
+@app.route("/api/ai/slide-tutor", methods=["POST"])
+@login_required
+def ai_slide_tutor():
+    uid = session["user_id"]
+    data = request.get_json()
+    lecture_id = data.get("lecture_id")
+    mode = data.get("mode", "chat")  # 'chat', 'summary', 'quiz'
+    question = data.get("question", "").strip()
+
+    client = get_gemini_client()
+    if not client:
+        return jsonify({"error": "Chưa cấu hình GEMINI_API_KEY trong Environment Variables trên Render."}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT title, extracted_text FROM lectures WHERE id = %s AND user_id = %s", (lecture_id, uid))
+    lec = cursor.fetchone()
+    conn.close()
+
+    if not lec:
+        return jsonify({"error": "Không tìm thấy bài giảng."}), 404
+
+    context_text = (lec["extracted_text"] or "")[:24000]
+    if mode == "summary":
+        prompt = (
+            f"Bạn là trợ lý học tập đại học. Hãy tóm tắt 5-7 ý cốt lõi nhất của bài giảng '{lec['title']}' "
+            f"bằng tiếng Việt rõ ràng, súc tích, dùng gạch đầu dòng để sinh viên dễ ôn thi.\n\nNội dung slide:\n{context_text}"
+        )
+    elif mode == "quiz":
+        prompt = (
+            f"Dựa trên nội dung bài giảng '{lec['title']}', hãy tạo 5 câu hỏi trắc nghiệm ôn tập (mỗi câu có 4 lựa chọn A, B, C, D) "
+            f"bằng tiếng Việt. Cuối cùng ghi rõ Đáp án đúng và giải thích ngắn gọn cho từng câu.\n\nNội dung slide:\n{context_text}"
+        )
+    else:
+        if not question:
+            return jsonify({"error": "Vui lòng nhập câu hỏi."}), 400
+        prompt = (
+            f"Bạn là trợ lý học tập đại học. Trả lời câu hỏi của sinh viên bằng tiếng Việt dựa sát vào nội dung bài giảng '{lec['title']}'. "
+            f"Giải thích dễ hiểu, có ví dụ minh họa nếu cần.\n\nNội dung slide:\n{context_text}\n\nCâu hỏi: {question}"
+        )
+
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+        )
+        return jsonify({"answer": response.text, "lecture_title": lec["title"]})
+    except Exception as e:
+        return jsonify({"error": f"Lỗi gọi Gemini AI: {str(e)}"}), 500
+
+
+# ==================== FEATURE 2: POMODORO & STUDY ANALYTICS ====================
+
+@app.route("/api/pomodoro", methods=["GET"])
+@login_required
+def get_pomodoro_stats():
+    uid = session["user_id"]
+    today = vn_now().date()
+    start_day = (today - timedelta(days=6)).strftime("%Y-%m-%d")
+    today_str = today.strftime("%Y-%m-%d")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT COALESCE(SUM(minutes), 0) AS total_today
+        FROM study_sessions WHERE user_id = %s AND studied_date = %s
+    """, (uid, today_str))
+    today_mins = int(cursor.fetchone()["total_today"])
+
+    cursor.execute("""
+        SELECT COALESCE(subjects.name, 'Tập trung chung') AS subject_name,
+               SUM(study_sessions.minutes) AS total_mins
+        FROM study_sessions
+        LEFT JOIN subjects ON study_sessions.subject_id = subjects.id
+        WHERE study_sessions.user_id = %s AND study_sessions.studied_date >= %s
+        GROUP BY subject_name
+        ORDER BY total_mins DESC
+    """, (uid, start_day))
+    by_subject = cursor.fetchall()
+    conn.close()
+
+    return jsonify({
+        "today_minutes": today_mins,
+        "by_subject": [{"subject_name": r["subject_name"], "minutes": int(r["total_mins"])} for r in by_subject]
+    })
+
+
+@app.route("/api/pomodoro", methods=["POST"])
+@login_required
+def log_pomodoro_session():
+    uid = session["user_id"]
+    data = request.get_json()
+    minutes = int(data.get("minutes", 25))
+    subject_id = data.get("subject_id") or None
+    today_str = vn_now().strftime("%Y-%m-%d")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO study_sessions (user_id, subject_id, minutes, studied_date)
+        VALUES (%s, %s, %s, %s)
+    """, (uid, subject_id, minutes, today_str))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "logged"})
+
+
+# ==================== FEATURE 3: FLASHCARDS & SPACED REPETITION ====================
+
+@app.route("/api/flashcards", methods=["GET"])
+@login_required
+def get_flashcards():
+    uid = session["user_id"]
+    today_str = vn_now().strftime("%Y-%m-%d")
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT flashcards.*, COALESCE(subjects.name, 'Chung') AS subject_name
+        FROM flashcards
+        LEFT JOIN subjects ON flashcards.subject_id = subjects.id
+        WHERE flashcards.user_id = %s
+        ORDER BY (flashcards.next_review_date <= %s) DESC, flashcards.next_review_date ASC, flashcards.id DESC
+    """, (uid, today_str))
+    cards = cursor.fetchall()
+    conn.close()
+    return jsonify({"today": today_str, "cards": cards})
+
+
+@app.route("/api/flashcards", methods=["POST"])
+@login_required
+def create_flashcard():
+    uid = session["user_id"]
+    data = request.get_json()
+    front = data.get("front", "").strip()
+    back = data.get("back", "").strip()
+    subject_id = data.get("subject_id") or None
+    today_str = vn_now().strftime("%Y-%m-%d")
+
+    if not front or not back:
+        return jsonify({"error": "Vui lòng nhập đầy đủ mặt trước và mặt sau."}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO flashcards (user_id, subject_id, front, back, interval_days, next_review_date)
+        VALUES (%s, %s, %s, %s, 1, %s)
+    """, (uid, subject_id, front, back, today_str))
+    conn.commit()
+    card_id = cursor.lastrowid
+    conn.close()
+    return jsonify({"id": card_id, "status": "created"})
+
+
+@app.route("/api/flashcards/generate-from-lecture", methods=["POST"])
+@login_required
+def generate_flashcards_ai():
+    uid = session["user_id"]
+    data = request.get_json()
+    lecture_id = data.get("lecture_id")
+
+    client = get_gemini_client()
+    if not client:
+        return jsonify({"error": "Chưa cấu hình GEMINI_API_KEY trên Render."}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT subject_id, title, extracted_text FROM lectures WHERE id = %s AND user_id = %s", (lecture_id, uid))
+    lec = cursor.fetchone()
+    if not lec:
+        conn.close()
+        return jsonify({"error": "Không tìm thấy bài giảng."}), 404
+
+    prompt = (
+        "Trích xuất đúng 6 thẻ ghi nhớ (flashcard) quan trọng nhất từ nội dung slide dưới đây bằng tiếng Việt. "
+        "Chỉ trả về duy nhất một mảng JSON hợp lệ theo định dạng: "
+        '[{"front": "Câu hỏi hoặc thuật ngữ", "back": "Định nghĩa hoặc câu trả lời ngắn gọn"}]. '
+        "Không thêm markdown ```json.\n\n"
+        f"Nội dung slide:\n{(lec['extracted_text'] or '')[:20000]}"
+    )
+
+    try:
+        response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        raw = response.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+        items = json.loads(raw)
+        today_str = vn_now().strftime("%Y-%m-%d")
+        created = 0
+        for item in items:
+            f_txt = str(item.get("front", "")).strip()
+            b_txt = str(item.get("back", "")).strip()
+            if f_txt and b_txt:
+                cursor.execute("""
+                    INSERT INTO flashcards (user_id, subject_id, front, back, interval_days, next_review_date)
+                    VALUES (%s, %s, %s, %s, 1, %s)
+                """, (uid, lec["subject_id"], f_txt, b_txt, today_str))
+                created += 1
+        conn.commit()
+        conn.close()
+        return jsonify({"created": created})
+    except Exception as e:
+        conn.close()
+        return jsonify({"error": f"Không thể tạo flashcard từ AI: {str(e)}"}), 500
+
+
+@app.route("/api/flashcards/<int:card_id>/review", methods=["POST"])
+@login_required
+def review_flashcard(card_id):
+    uid = session["user_id"]
+    data = request.get_json()
+    days = int(data.get("days", 1))
+    next_date = (vn_now().date() + timedelta(days=days)).strftime("%Y-%m-%d")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        UPDATE flashcards
+        SET interval_days = %s, next_review_date = %s
+        WHERE id = %s AND user_id = %s
+    """, (days, next_date, card_id, uid))
+    conn.commit()
+    conn.close()
+    return jsonify({"next_review_date": next_date})
+
+
+@app.route("/api/flashcards/<int:card_id>", methods=["DELETE"])
+@login_required
+def delete_flashcard(card_id):
+    uid = session["user_id"]
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM flashcards WHERE id = %s AND user_id = %s", (card_id, uid))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "deleted"})
+
+
+# ==================== FEATURE 4: TELEGRAM BOT SETTINGS & DIGEST ====================
+
+@app.route("/api/telegram/save", methods=["POST"])
+@login_required
+def save_telegram_settings():
+    uid = session["user_id"]
+    data = request.get_json()
+    chat_id = data.get("chat_id", "").strip()
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE users SET telegram_chat_id = %s WHERE id = %s", (chat_id, uid))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "saved"})
+
+
+@app.route("/api/telegram/test", methods=["POST"])
+@login_required
+def test_telegram():
+    uid = session["user_id"]
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT full_name, telegram_chat_id FROM users WHERE id = %s", (uid,))
+    user = cursor.fetchone()
+    conn.close()
+
+    if not user or not user["telegram_chat_id"]:
+        return jsonify({"error": "Vui lòng lưu Telegram Chat ID trước."}), 400
+
+    ok, msg = send_telegram_message(
+        user["telegram_chat_id"],
+        f"✅ <b>Kết nối Study Hub thành công!</b>\nXin chào <b>{user['full_name']}</b>, bot sẽ nhắc lịch học của bạn trước 15 phút."
+    )
+    if ok:
+        return jsonify({"message": msg})
+    return jsonify({"error": msg}), 400
+
+
+@app.route("/api/telegram/daily-digest", methods=["POST"])
+@login_required
+def send_daily_digest():
+    uid = session["user_id"]
+    today_str = vn_now().strftime("%Y-%m-%d")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT telegram_chat_id FROM users WHERE id = %s", (uid,))
+    user = cursor.fetchone()
+
+    cursor.execute("""
+        SELECT title, start_time FROM tasks
+        WHERE user_id = %s AND due_date = %s AND is_done = 0
+        ORDER BY start_time ASC
+    """, (uid, today_str))
+    tasks = cursor.fetchall()
+
+    cursor.execute("SELECT COUNT(*) AS c FROM flashcards WHERE user_id = %s AND next_review_date <= %s", (uid, today_str))
+    due_cards = cursor.fetchone()["c"]
+    conn.close()
+
+    if not user or not user["telegram_chat_id"]:
+        return jsonify({"error": "Chưa cấu hình Telegram Chat ID."}), 400
+
+    lines = [f"📅 <b>Tóm tắt học tập hôm nay ({today_str})</b>\n"]
+    if tasks:
+        lines.append("<b>Công việc cần làm:</b>")
+        for t in tasks:
+            clean = t["title"].split("] ", 1)[-1] if "] " in t["title"] else t["title"]
+            tm = f"[{t['start_time']}] " if t["start_time"] else ""
+            lines.append(f"• {tm}{clean}")
+    else:
+        lines.append("• Không có công việc tồn đọng hôm nay.")
+
+    lines.append(f"\n🃏 <b>Flashcard cần ôn hôm nay:</b> {due_cards} thẻ")
+
+    ok, msg = send_telegram_message(user["telegram_chat_id"], "\n".join(lines))
+    if ok:
+        return jsonify({"message": "Đã gửi tổng hợp lịch học hôm nay qua Telegram!"})
+    return jsonify({"error": msg}), 400
+
+
 # ==================== API GOOGLE KEEP NOTES ====================
 
 @app.route("/api/notes", methods=["GET"])
@@ -369,7 +820,7 @@ def create_keep_note():
     data = request.get_json()
     title = data.get("title", "").strip()
     content = data.get("content", "").strip()
-    color = data.get("color", "#ffffff")
+    color = data.get("color", "default")
     is_pinned = 1 if data.get("is_pinned") else 0
 
     if not title and not content:
@@ -394,7 +845,7 @@ def update_keep_note(note_id):
     data = request.get_json()
     title = data.get("title", "").strip()
     content = data.get("content", "").strip()
-    color = data.get("color", "#ffffff")
+    color = data.get("color", "default")
     is_pinned = 1 if data.get("is_pinned") else 0
 
     conn = get_db_connection()

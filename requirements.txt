@@ -4,3 +4,5 @@ cryptography
 pymupdf
 python-pptx
 gunicorn
+google-genai
+requests

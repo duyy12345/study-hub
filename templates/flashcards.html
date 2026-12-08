@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Hub — Flashcard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <style>
+        body { overflow-y: auto; height: auto; min-height: 100vh; }
+
+        .fc-wrap {
+            max-width: 980px;
+            width: 100%;
+            margin: 24px auto 64px;
+            padding: 0 24px;
+        }
+
+        .fc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        /* 3D Flip Card Stage */
+        .flip-stage {
+            perspective: 1000px;
+            max-width: 640px;
+            margin: 0 auto 24px;
+        }
+
+        .flip-card {
+            width: 100%;
+            min-height: 260px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+        .flip-card.flipped { transform: rotateY(180deg); }
+
+        .flip-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-lg);
+            padding: 32px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: var(--shadow-card);
+        }
+        .flip-back {
+            transform: rotateY(180deg);
+            border-color: var(--primary);
+            background: var(--bg-elevated);
+        }
+
+        .rating-bar {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 36px;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        @media (max-width: 820px) { .cards-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 540px) { .cards-grid { grid-template-columns: 1fr; } }
+
+        .mini-fc {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+        }
+    </style>
+</head>
+<body>
+    {% set user_name = session.get('full_name', 'User') %}
+    <header class="topbar">
+        <a href="/" class="top-left">
+            <div class="brand-logo">S</div>
+            <span class="brand-name">Study <span>Hub</span></span>
+        </a>
+        <nav class="nav-links">
+            <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
+            <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
+            <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
+            <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
+            <a href="/pomodoro">⏱️ <span class="nav-text">Tập trung</span></a>
+            <a href="/flashcards" class="active">🃏 <span class="nav-text">Flashcard</span></a>
+            <a href="/telegram">🤖 <span class="nav-text">Telegram</span></a>
+        </nav>
+        <div class="top-right">
+            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
+            <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
+                <div class="avatar-circle">{{ user_name[0] | upper }}</div>
+                <span class="avatar-name">{{ user_name }}</span>
+            </button>
+            <div class="avatar-menu" id="avatarMenu">
+                <div class="avatar-menu-header"><div>{{ user_name }}</div></div>
+                <a href="/logout">🚪 Đăng xuất</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="fc-wrap">
+        <div class="fc-header">
+            <div>
+                <h1>Ôn tập Flashcard</h1>
+                <p class="text-sub" id="dueSummary">Đang tải danh sách thẻ...</p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn-secondary" onclick="document.getElementById('aiFcModal').classList.add('show')">✨ Tạo từ Slide bằng AI</button>
+                <button class="btn-primary" onclick="document.getElementById('newFcModal').classList.add('show')">+ Thêm thẻ mới</button>
+            </div>
+        </div>
+
+        <!-- VÙNG LẬT THẺ ÔN TẬP -->
+        <div id="studyStage" style="display: none;">
+            <div class="flip-stage" onclick="document.getElementById('activeFlipCard').classList.toggle('flipped')">
+                <div class="flip-card" id="activeFlipCard">
+                    <div class="flip-face">
+                        <span class="text-sub" id="cardSubjectTag" style="margin-bottom: 12px;">Môn học</span>
+                        <h2 id="cardFrontText" style="font-size: 20px;">Câu hỏi</h2>
+                        <span class="text-sub" style="margin-top: 20px;">(Bấm vào thẻ để xem đáp án)</span>
+                    </div>
+                    <div class="flip-face flip-back">
+                        <span class="text-sub" style="margin-bottom: 12px;">Đáp án</span>
+                        <p id="cardBackText" style="font-size: 16px; line-height: 1.6;">Nội dung trả lời</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rating-bar">
+                <button class="btn-secondary" style="border-color: var(--danger); color: var(--danger);" onclick="rateCard(1)">😓 Quên (1 ngày)</button>
+                <button class="btn-secondary" style="border-color: var(--warning); color: var(--warning);" onclick="rateCard(3)">🤔 Tạm nhớ (3 ngày)</button>
+                <button class="btn-primary" style="background: var(--success);" onclick="rateCard(7)">😎 Thuộc lòng (7 ngày)</button>
+            </div>
+        </div>
+
+        <h3 style="margin-bottom: 16px;">Tất cả thẻ đã lưu</h3>
+        <div class="cards-grid" id="allCardsGrid"></div>
+    </main>
+
+    <!-- MODAL THÊM THẺ THỦ CÔNG -->
+    <div class="modal" id="newFcModal">
+        <div class="modal-box">
+            <h3 style="margin-bottom: 16px;">Tạo Flashcard mới</h3>
+            <form onsubmit="submitManualCard(event)" style="display: flex; flex-direction: column; gap: 12px;">
+                <select id="fcSubject" class="input-field">
+                    <option value="">Chọn môn học (tùy chọn)</option>
+                    {% for s in subjects %}
+                    <option value="{{ s.id }}">{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" id="fcFront" class="input-field" required placeholder="Mặt trước (Thuật ngữ / Câu hỏi)">
+                <textarea id="fcBack" rows="3" class="input-field" required placeholder="Mặt sau (Định nghĩa / Đáp án)"></textarea>
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+                    <button type="button" class="btn-secondary" onclick="document.getElementById('newFcModal').classList.remove('show')">Hủy</button>
+                    <button type="submit" class="btn-primary">Lưu thẻ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL TẠO THẺ TỪ SLIDE BẰNG AI -->
+    <div class="modal" id="aiFcModal">
+        <div class="modal-box">
+            <h3 style="margin-bottom: 12px;">✨ Tự động tạo 6 Flashcard từ Slide</h3>
+            <p class="text-sub" style="margin-bottom: 16px;">Gemini AI sẽ trích xuất các khái niệm quan trọng nhất từ bài giảng đã tải lên.</p>
+            <select id="aiLectureSelect" class="input-field" style="margin-bottom: 16px;">
+                {% for lec in lectures %}
+                <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
+                {% endfor %}
+            </select>
+            <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn-secondary" onclick="document.getElementById('aiFcModal').classList.remove('show')">Đóng</button>
+                <button type="button" class="btn-primary" id="btnGenAiFc" onclick="generateFromLecture()">Tạo bộ thẻ</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allCards = [];
+        let dueQueue = [];
+        let todayStr = "";
+
+        async function loadFlashcards() {
+            const res = await fetch("/api/flashcards");
+            const data = await res.json();
+            allCards = data.cards;
+            todayStr = data.today;
+            dueQueue = allCards.filter(c => c.next_review_date <= todayStr);
+
+            document.getElementById("dueSummary").textContent =
+                `Cần ôn hôm nay: ${dueQueue.length} thẻ • Tổng cộng: ${allCards.length} thẻ`;
+
+            renderStudyStage();
+            renderAllGrid();
+        }
+
+        function renderStudyStage() {
+            const stage = document.getElementById("studyStage");
+            if (!dueQueue.length) {
+                stage.style.display = "none";
+                return;
+            }
+            stage.style.display = "block";
+            const current = dueQueue[0];
+            document.getElementById("activeFlipCard").classList.remove("flipped");
+            document.getElementById("cardSubjectTag").textContent = current.subject_name;
+            document.getElementById("cardFrontText").textContent = current.front;
+            document.getElementById("cardBackText").textContent = current.back;
+        }
+
+        function renderAllGrid() {
+            const grid = document.getElementById("allCardsGrid");
+            if (!allCards.length) {
+                grid.innerHTML = `<p class="text-sub">Chưa có flashcard nào. Hãy tạo thủ công hoặc dùng AI trích xuất từ slide.</p>`;
+                return;
+            }
+            grid.innerHTML = allCards.map(c => `
+                <div class="mini-fc">
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--primary); margin-bottom: 6px;">
+                            <span>${c.subject_name}</span>
+                            <span>Ôn lại: ${c.next_review_date}</span>
+                        </div>
+                        <h3 style="margin-bottom: 6px;">${c.front}</h3>
+                        <p class="text-sub">${c.back}</p>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button class="btn-secondary btn-sm" style="color: var(--danger);" onclick="deleteCard(${c.id})">Xóa</button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        async function rateCard(days) {
+            if (!dueQueue.length) return;
+            const current = dueQueue[0];
+            await fetch(`/api/flashcards/${current.id}/review`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ days })
+            });
+            await loadFlashcards();
+        }
+
+        async function submitManualCard(e) {
+            e.preventDefault();
+            await fetch("/api/flashcards", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    subject_id: document.getElementById("fcSubject").value,
+                    front: document.getElementById("fcFront").value,
+                    back: document.getElementById("fcBack").value
+                })
+            });
+            document.getElementById("fcFront").value = "";
+            document.getElementById("fcBack").value = "";
+            document.getElementById("newFcModal").classList.remove("show");
+            await loadFlashcards();
+        }
+
+        async function generateFromLecture() {
+            const lecId = document.getElementById("aiLectureSelect").value;
+            if (!lecId) return;
+            const btn = document.getElementById("btnGenAiFc");
+            btn.textContent = "⏳ Đang tạo...";
+            btn.disabled = true;
+
+            const res = await fetch("/api/flashcards/generate-from-lecture", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lecture_id: lecId })
+            });
+            const data = await res.json();
+            btn.textContent = "Tạo bộ thẻ";
+            btn.disabled = false;
+
+            if (res.ok) {
+                document.getElementById("aiFcModal").classList.remove("show");
+                await loadFlashcards();
+            } else {
+                alert(data.error || "Lỗi tạo thẻ AI");
+            }
+        }
+
+        async function deleteCard(id) {
+            await fetch(`/api/flashcards/${id}`, { method: "DELETE" });
+            await loadFlashcards();
+        }
+
+        loadFlashcards();
+    </script>
+</body>
+</html>

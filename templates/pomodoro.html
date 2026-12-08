@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Hub — Tập trung Pomodoro</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <style>
+        body { overflow-y: auto; height: auto; min-height: 100vh; }
+
+        .pomo-wrap {
+            max-width: 1080px;
+            width: 100%;
+            margin: 24px auto 64px;
+            padding: 0 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+        @media (max-width: 820px) { .pomo-wrap { grid-template-columns: 1fr; } }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            box-shadow: var(--shadow-card);
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+
+        .timer-display {
+            font-size: 64px;
+            font-weight: 700;
+            text-align: center;
+            color: var(--text-heading);
+            letter-spacing: -2px;
+            margin: 16px 0 24px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .bar-row {
+            margin-bottom: 14px;
+        }
+        .bar-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+        .bar-track {
+            height: 8px;
+            background: var(--bg-elevated);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 99px;
+            transition: width var(--transition);
+        }
+    </style>
+</head>
+<body>
+    {% set user_name = session.get('full_name', 'User') %}
+    <header class="topbar">
+        <a href="/" class="top-left">
+            <div class="brand-logo">S</div>
+            <span class="brand-name">Study <span>Hub</span></span>
+        </a>
+        <nav class="nav-links">
+            <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
+            <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
+            <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
+            <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
+            <a href="/pomodoro" class="active">⏱️ <span class="nav-text">Tập trung</span></a>
+            <a href="/flashcards">🃏 <span class="nav-text">Flashcard</span></a>
+            <a href="/telegram">🤖 <span class="nav-text">Telegram</span></a>
+        </nav>
+        <div class="top-right">
+            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
+            <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
+                <div class="avatar-circle">{{ user_name[0] | upper }}</div>
+                <span class="avatar-name">{{ user_name }}</span>
+            </button>
+            <div class="avatar-menu" id="avatarMenu">
+                <div class="avatar-menu-header"><div>{{ user_name }}</div></div>
+                <a href="/logout">🚪 Đăng xuất</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="pomo-wrap">
+        <section class="card" style="text-align: center;">
+            <div class="mode-tabs">
+                <button class="btn-primary btn-sm" id="m25" onclick="setTimerMode(25, 'm25')">25p Học</button>
+                <button class="btn-secondary btn-sm" id="m50" onclick="setTimerMode(50, 'm50')">50p Deep Work</button>
+                <button class="btn-secondary btn-sm" id="m5" onclick="setTimerMode(5, 'm5')">5p Nghỉ</button>
+            </div>
+
+            <select id="pomoSubjectSelect" class="input-field" style="max-width: 320px; margin: 0 auto;">
+                <option value="">Tập trung chung (không gắn môn)</option>
+                {% for s in subjects %}
+                <option value="{{ s.id }}">{{ s.name }}</option>
+                {% endfor %}
+            </select>
+
+            <div class="timer-display" id="timerDisplay">25:00</div>
+
+            <div class="control-row">
+                <button class="btn-primary" id="btnStartPause" onclick="toggleTimer()">▶ Bắt đầu</button>
+                <button class="btn-secondary" onclick="resetTimer()">↺ Đặt lại</button>
+                <button class="btn-secondary" id="btnNoise" onclick="toggleAmbientNoise()">🌧️ Tiếng mưa: Tắt</button>
+            </div>
+        </section>
+
+        <section class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Thống kê 7 ngày qua</h2>
+                <span style="background: var(--primary-soft); color: var(--primary); padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 600;" id="todayMinutesBadge">
+                    Hôm nay: 0 phút
+                </span>
+            </div>
+
+            <div id="subjectStatsList">
+                <p class="text-sub">Hoàn thành một phiên Pomodoro để ghi nhận thời gian học theo từng môn.</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let selectedMinutes = 25;
+        let remainingSeconds = 25 * 60;
+        let timerInterval = null;
+        let audioCtx = null;
+        let noiseNode = null;
+        let noisePlaying = false;
+
+        function setTimerMode(mins, btnId) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            selectedMinutes = mins;
+            remainingSeconds = mins * 60;
+            document.getElementById("btnStartPause").textContent = "▶ Bắt đầu";
+            ["m25", "m50", "m5"].forEach(id => {
+                document.getElementById(id).className = id === btnId ? "btn-primary btn-sm" : "btn-secondary btn-sm";
+            });
+            updateTimerText();
+        }
+
+        function updateTimerText() {
+            const m = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+            const s = String(remainingSeconds % 60).padStart(2, "0");
+            document.getElementById("timerDisplay").textContent = `${m}:${s}`;
+        }
+
+        function toggleTimer() {
+            const btn = document.getElementById("btnStartPause");
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btn.textContent = "▶ Tiếp tục";
+                return;
+            }
+
+            btn.textContent = "⏸ Tạm dừng";
+            timerInterval = setInterval(async () => {
+                remainingSeconds--;
+                updateTimerText();
+                if (remainingSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                    btn.textContent = "▶ Bắt đầu";
+                    if (selectedMinutes >= 15) {
+                        await fetch("/api/pomodoro", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                minutes: selectedMinutes,
+                                subject_id: document.getElementById("pomoSubjectSelect").value
+                            })
+                        });
+                        loadStats();
+                    }
+                    alert(`Hoàn thành phiên ${selectedMinutes} phút!`);
+                    resetTimer();
+                }
+            }, 1000);
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            remainingSeconds = selectedMinutes * 60;
+            document.getElementById("btnStartPause").textContent = "▶ Bắt đầu";
+            updateTimerText();
+        }
+
+        // Web Audio API Brown/Rain Noise Generator (không cần file mp3)
+        function toggleAmbientNoise() {
+            const btn = document.getElementById("btnNoise");
+            if (noisePlaying) {
+                if (noiseNode) noiseNode.disconnect();
+                noisePlaying = false;
+                btn.textContent = "🌧️ Tiếng mưa: Tắt";
+                return;
+            }
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const bufferSize = 2 * audioCtx.sampleRate;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = buffer.getChannelData(0);
+            let lastOut = 0.0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                output[i] = (lastOut + (0.02 * white)) / 1.02;
+                lastOut = output[i];
+                output[i] *= 0.15;
+            }
+            noiseNode = audioCtx.createBufferSource();
+            noiseNode.buffer = buffer;
+            noiseNode.loop = true;
+            noiseNode.connect(audioCtx.destination);
+            noiseNode.start(0);
+            noisePlaying = true;
+            btn.textContent = "🌧️ Tiếng mưa: Bật";
+        }
+
+        async function loadStats() {
+            const res = await fetch("/api/pomodoro");
+            const data = await res.json();
+            document.getElementById("todayMinutesBadge").textContent = `Hôm nay: ${data.today_minutes} phút`;
+
+            const list = document.getElementById("subjectStatsList");
+            if (!data.by_subject.length) return;
+
+            const maxMins = Math.max(...data.by_subject.map(s => s.minutes), 1);
+            list.innerHTML = data.by_subject.map(s => {
+                const pct = Math.round((s.minutes / maxMins) * 100);
+                return `
+                    <div class="bar-row">
+                        <div class="bar-label">
+                            <strong>${s.subject_name}</strong>
+                            <span class="text-sub">${s.minutes} phút</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: ${pct}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        loadStats();
+    </script>
+</body>
+</html>

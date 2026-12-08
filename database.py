@@ -13,7 +13,6 @@ DB_CONFIG = {
     "autocommit": False,
 }
 
-# Automatically enable TLS/SSL when connecting to a remote cloud database (TiDB Cloud / Aiven)
 if DB_CONFIG["host"] != "localhost":
     DB_CONFIG["ssl"] = {"fake_flag_to_enable_tls": True}
 
@@ -32,9 +31,16 @@ def init_db():
         username VARCHAR(50) NOT NULL UNIQUE,
         full_name VARCHAR(100) NOT NULL,
         password_hash VARCHAR(255) NOT NULL,
+        telegram_chat_id VARCHAR(64) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     """)
+
+    # Safely add telegram_chat_id if users table already existed
+    try:
+        cursor.execute("ALTER TABLE users ADD COLUMN telegram_chat_id VARCHAR(64) NULL;")
+    except Exception:
+        pass
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS subjects (
@@ -68,7 +74,7 @@ def init_db():
         user_id INT NOT NULL,
         title VARCHAR(200) DEFAULT '',
         content TEXT,
-        color VARCHAR(20) DEFAULT '#ffffff',
+        color VARCHAR(20) DEFAULT 'default',
         is_pinned TINYINT(1) DEFAULT 0,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -87,6 +93,34 @@ def init_db():
         notified TINYINT(1) DEFAULT 0,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
         FOREIGN KEY (lecture_id) REFERENCES lectures(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS study_sessions (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        subject_id INT NULL,
+        minutes INT NOT NULL DEFAULT 25,
+        studied_date VARCHAR(10) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS flashcards (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        subject_id INT NULL,
+        front TEXT NOT NULL,
+        back TEXT NOT NULL,
+        interval_days INT NOT NULL DEFAULT 1,
+        next_review_date VARCHAR(10) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     """)
 

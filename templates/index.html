@@ -280,12 +280,15 @@
             <span class="brand-name">Study <span>Hub</span></span>
         </a>
 
-        <nav class="nav-links">
-            <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
-            <a href="/lectures" class="active">📚 <span class="nav-text">Bài giảng</span></a>
-            <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
-            <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
-        </nav>
+<nav class="nav-links">
+    <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
+    <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
+    <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
+    <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
+    <a href="/pomodoro">⏱️ <span class="nav-text">Tập trung</span></a>
+    <a href="/flashcards">🃏 <span class="nav-text">Flashcard</span></a>
+    <a href="/telegram">🤖 <span class="nav-text">Telegram</span></a>
+</nav>
 
         <div class="top-right">
             <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
@@ -377,6 +380,7 @@
                 </div>
 
                 <div class="reader-controls" id="readerControls" style="display: none;">
+                    <button class="btn-primary btn-sm" onclick="toggleAiDrawer()">✨ Trợ lý AI</button>
                     <button class="btn-secondary btn-sm" onclick="changeSlidePage(-1)" title="Trang trước">‹ Trước</button>
                     <span class="page-indicator" id="pageIndicator">Trang 1/1</span>
                     <button class="btn-secondary btn-sm" onclick="changeSlidePage(1)" title="Trang sau">Sau ›</button>
@@ -393,6 +397,27 @@
             </div>
 
             <div class="reader-body">
+                <aside id="aiTutorPanel" style="display: none; width: 360px; max-width: 100%; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); flex-direction: column; overflow: hidden; box-shadow: var(--shadow-card);">
+    <div style="padding: 14px 16px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+        <h3>✨ AI Slide Tutor</h3>
+        <button class="btn-secondary btn-sm" onclick="toggleAiDrawer()">✕</button>
+    </div>
+
+    <div style="padding: 12px 16px; display: flex; gap: 8px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap;">
+        <button class="btn-secondary btn-sm" onclick="askAiSlide('summary')">📋 Tóm tắt slide</button>
+        <button class="btn-secondary btn-sm" onclick="askAiSlide('quiz')">🎯 Tạo 5 câu trắc nghiệm</button>
+        <button class="btn-secondary btn-sm" id="btnSaveAiNote" style="display: none;" onclick="saveAiToNotes()">📝 Lưu vào Ghi chú</button>
+    </div>
+
+    <div id="aiResponseBox" style="flex: 1; overflow-y: auto; padding: 16px; font-size: 14px; line-height: 1.65; white-space: pre-wrap; color: var(--text-primary);">
+        Chọn một bài giảng rồi bấm <b>Tóm tắt slide</b>, <b>Tạo 5 câu trắc nghiệm</b>, hoặc đặt câu hỏi trực tiếp bên dưới.
+    </div>
+
+    <form onsubmit="submitAiQuestion(event)" style="padding: 12px; border-top: 1px solid var(--border-color); display: flex; gap: 8px;">
+        <input type="text" id="aiQuestionInput" class="input-field" placeholder="Hỏi AI về bài giảng này...">
+        <button type="submit" class="btn-primary btn-sm">Gửi</button>
+    </form>
+</aside>
                 <div class="viewer-box" id="viewerContainer">
                     <div class="empty-dropzone-wrap" id="emptyState">
                         <div class="inline-dropzone" id="quickDropZone" onclick="openUploadModal()">
@@ -712,5 +737,62 @@
         const initLec = new URLSearchParams(window.location.search).get("lecture");
         if (initLec) loadLecture(parseInt(initLec));
     </script>
+    let lastAiText = "";
+let lastAiTitle = "";
+
+function toggleAiDrawer() {
+    const panel = document.getElementById("aiTutorPanel");
+    panel.style.display = panel.style.display === "none" ? "flex" : "none";
+}
+
+async function askAiSlide(mode, question = "") {
+    if (!currentLectureId) return;
+    const box = document.getElementById("aiResponseBox");
+    box.textContent = "⏳ AI đang phân tích nội dung slide...";
+    document.getElementById("btnSaveAiNote").style.display = "none";
+
+    const res = await fetch("/api/ai/slide-tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lecture_id: currentLectureId, mode, question })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        lastAiText = data.answer;
+        lastAiTitle = `AI: ${data.lecture_title}`;
+        box.textContent = data.answer;
+        document.getElementById("btnSaveAiNote").style.display = "inline-flex";
+    } else {
+        box.textContent = `⚠️ ${data.error || "Không thể kết nối AI"}`;
+    }
+}
+
+function submitAiQuestion(e) {
+    e.preventDefault();
+    const input = document.getElementById("aiQuestionInput");
+    const q = input.value.trim();
+    if (!q) return;
+    input.value = "";
+    askAiSlide("chat", q);
+}
+
+async function saveAiToNotes() {
+    if (!lastAiText) return;
+    const res = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            title: lastAiTitle,
+            content: `[TAG:AI Summary]\n${lastAiText}`,
+            color: "#312e81",
+            is_pinned: false
+        })
+    });
+    if (res.ok) {
+        const btn = document.getElementById("btnSaveAiNote");
+        btn.textContent = "✓ Đã lưu!";
+        setTimeout(() => btn.textContent = "📝 Lưu vào Ghi chú", 2000);
+    }
+}
 </body>
 </html>
