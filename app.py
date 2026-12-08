@@ -3,6 +3,8 @@ import json
 import os
 import threading
 import time
+import smtplib
+from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
@@ -68,18 +70,70 @@ def get_gemini_client():
     return genai.Client(api_key=api_key)
 
 
-def send_telegram_message(chat_id, text):
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    if not token or not chat_id:
-        return False, "Thiếu TELEGRAM_BOT_TOKEN trên server hoặc chưa nhập Chat ID."
+def send_gmail_notification(to_email, subject, body_text):
+    sender_email = os.environ.get("GMAIL_SENDER", "").strip()
+    app_password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+    if not sender_email or not app_password or not to_email:
+        return False, "Thiếu GMAIL_SENDER / GMAIL_APP_PASSWORD trên Render hoặc chưa nhập email nhận."
     try:
-        url = f"https://api.telegram.org/bot{token}/sendMessage"
-        resp = requests.post(url, json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"}, timeout=10)
-        if resp.ok:
-            return True, "Đã gửi thông báo Telegram."
-        return False, f"Lỗi Telegram API: {resp.text}"
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f"Study Hub <{sender_email}>"
+        msg["To"] = to_email
+        msg.set_content(body_text)
+
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as smtp:
+            smtp.login(sender_email, app_password)
+            smtp.send_message(msg)
+        return True, "Đã gửi email qua Gmail."
     except Exception as e:
-        return False, str(e)
+        return False, f"Lỗi gửi Gmail: {str(e)}"
+
+
+def gmail_reminder_loop():
+    while True:
+        try:
+            now = vn_now()
+            today_str = now.strftime("%Y-%m-%d")
+            current_hm = now.strftime("%H:%M")
+            soon_hm = (now + timedelta(minutes=15)).strftime("%H:%M")
+
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT tasks.id, tasks.title, tasks.start_time, users.reminder_email
+                FROM tasks
+                JOIN users ON tasks.user_id = users.id
+                WHERE tasks.due_date = %s
+                  AND tasks.is_done = 0
+                  AND tasks.notified = 0
+                  AND tasks.start_time IS NOT NULL
+                  AND tasks.start_time != ''
+                  AND users.reminder_email IS NOT NULL
+                  AND users.reminder_email != ''
+            """, (today_str,))
+            due_tasks = cursor.fetchall()
+
+            for t in due_tasks:
+                st = t["start_time"]
+                if current_hm <= st <= soon_hm:
+                    clean_title = t["title"].split("] ", 1)[-1] if "] " in t["title"] else t["title"]
+                    ok, _ = send_gmail_notification(
+                        t["reminder_email"],
+                        f"⏰ Nhắc lịch Study Hub: {clean_title} ({st})",
+                        f"Xin chào,\n\nBạn có lịch học sắp diễn ra trong vòng 15 phút:\n• Công việc: {clean_title}\n• Giờ bắt đầu: {st}\n\n— Study Hub"
+                    )
+                    if ok:
+                        cursor.execute("UPDATE tasks SET notified = 1 WHERE id = %s", (t["id"],))
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+        time.sleep(60)
+
+
+if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+    threading.Thread(target=gmail_reminder_loop, daemon=True).start()
 
 
 def login_required(f):
@@ -320,20 +374,20 @@ def flashcards_page():
     return render_template("flashcards.html", subjects=subjects, lectures=lectures)
 
 
-@app.route("/telegram")
+@app.route("/reminders")
 @login_required
-def telegram_page():
+def reminders_page():
     uid = session["user_id"]
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT telegram_chat_id FROM users WHERE id = %s", (uid,))
+    cursor.execute("SELECT reminder_email FROM users WHERE id = %s", (uid,))
     row = cursor.fetchone()
     conn.close()
-    bot_configured = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+    gmail_ready = bool(os.environ.get("GMAIL_SENDER", "").strip() and os.environ.get("GMAIL_APP_PASSWORD", "").strip())
     return render_template(
-        "telegram.html",
-        chat_id=(row["telegram_chat_id"] if row and row["telegram_chat_id"] else ""),
-        bot_configured=bot_configured
+        "reminders.html",
+        reminder_email=(row["reminder_email"] if row and row["reminder_email"] else ""),
+        gmail_ready=gmail_ready
     )
 
 
@@ -713,44 +767,45 @@ def delete_flashcard(card_id):
 
 # ==================== FEATURE 4: TELEGRAM BOT SETTINGS & DIGEST ====================
 
-@app.route("/api/telegram/save", methods=["POST"])
+@app.route("/api/reminders/save", methods=["POST"])
 @login_required
-def save_telegram_settings():
+def save_reminder_email():
     uid = session["user_id"]
     data = request.get_json()
-    chat_id = data.get("chat_id", "").strip()
+    email = data.get("email", "").strip()
 
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("UPDATE users SET telegram_chat_id = %s WHERE id = %s", (chat_id, uid))
+    cursor.execute("UPDATE users SET reminder_email = %s WHERE id = %s", (email, uid))
     conn.commit()
     conn.close()
     return jsonify({"status": "saved"})
 
 
-@app.route("/api/telegram/test", methods=["POST"])
+@app.route("/api/reminders/test", methods=["POST"])
 @login_required
-def test_telegram():
+def test_reminder_email():
     uid = session["user_id"]
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT full_name, telegram_chat_id FROM users WHERE id = %s", (uid,))
+    cursor.execute("SELECT full_name, reminder_email FROM users WHERE id = %s", (uid,))
     user = cursor.fetchone()
     conn.close()
 
-    if not user or not user["telegram_chat_id"]:
-        return jsonify({"error": "Vui lòng lưu Telegram Chat ID trước."}), 400
+    if not user or not user["reminder_email"]:
+        return jsonify({"error": "Vui lòng lưu địa chỉ Gmail nhận thông báo trước."}), 400
 
-    ok, msg = send_telegram_message(
-        user["telegram_chat_id"],
-        f"✅ <b>Kết nối Study Hub thành công!</b>\nXin chào <b>{user['full_name']}</b>, bot sẽ nhắc lịch học của bạn trước 15 phút."
+    ok, msg = send_gmail_notification(
+        user["reminder_email"],
+        "✅ Kết nối nhắc lịch Study Hub thành công!",
+        f"Xin chào {user['full_name']},\n\nStudy Hub đã kết nối thành công với Gmail của bạn và sẽ tự động gửi thư nhắc việc trước 15 phút."
     )
     if ok:
         return jsonify({"message": msg})
     return jsonify({"error": msg}), 400
 
 
-@app.route("/api/telegram/daily-digest", methods=["POST"])
+@app.route("/api/reminders/daily-digest", methods=["POST"])
 @login_required
 def send_daily_digest():
     uid = session["user_id"]
@@ -758,7 +813,7 @@ def send_daily_digest():
 
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT telegram_chat_id FROM users WHERE id = %s", (uid,))
+    cursor.execute("SELECT reminder_email FROM users WHERE id = %s", (uid,))
     user = cursor.fetchone()
 
     cursor.execute("""
@@ -772,12 +827,12 @@ def send_daily_digest():
     due_cards = cursor.fetchone()["c"]
     conn.close()
 
-    if not user or not user["telegram_chat_id"]:
-        return jsonify({"error": "Chưa cấu hình Telegram Chat ID."}), 400
+    if not user or not user["reminder_email"]:
+        return jsonify({"error": "Chưa lưu địa chỉ Gmail nhận thông báo."}), 400
 
-    lines = [f"📅 <b>Tóm tắt học tập hôm nay ({today_str})</b>\n"]
+    lines = [f"Tóm tắt học tập hôm nay ({today_str}):\n"]
     if tasks:
-        lines.append("<b>Công việc cần làm:</b>")
+        lines.append("Công việc cần làm:")
         for t in tasks:
             clean = t["title"].split("] ", 1)[-1] if "] " in t["title"] else t["title"]
             tm = f"[{t['start_time']}] " if t["start_time"] else ""
@@ -785,11 +840,15 @@ def send_daily_digest():
     else:
         lines.append("• Không có công việc tồn đọng hôm nay.")
 
-    lines.append(f"\n🃏 <b>Flashcard cần ôn hôm nay:</b> {due_cards} thẻ")
+    lines.append(f"\nFlashcard cần ôn hôm nay: {due_cards} thẻ")
 
-    ok, msg = send_telegram_message(user["telegram_chat_id"], "\n".join(lines))
+    ok, msg = send_gmail_notification(
+        user["reminder_email"],
+        f"📅 Lịch học Study Hub hôm nay ({today_str})",
+        "\n".join(lines)
+    )
     if ok:
-        return jsonify({"message": "Đã gửi tổng hợp lịch học hôm nay qua Telegram!"})
+        return jsonify({"message": "Đã gửi tổng hợp lịch học hôm nay vào Gmail của bạn!"})
     return jsonify({"error": msg}), 400
 
 

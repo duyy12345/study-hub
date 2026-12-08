@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Nhắc lịch Telegram</title>
+    <title>Study Hub — Nhắc lịch qua Gmail</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
         body { overflow-y: auto; height: auto; min-height: 100vh; }
 
-        .tg-wrap {
+        .rem-wrap {
             max-width: 720px;
             width: 100%;
             margin: 32px auto 64px;
@@ -49,7 +49,7 @@
             <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
             <a href="/pomodoro">⏱️ <span class="nav-text">Tập trung</span></a>
             <a href="/flashcards">🃏 <span class="nav-text">Flashcard</span></a>
-            <a href="/telegram" class="active">🤖 <span class="nav-text">Telegram</span></a>
+            <a href="/reminders" class="active">📧 <span class="nav-text">Nhắc lịch</span></a>
         </nav>
         <div class="top-right">
             <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
@@ -64,65 +64,68 @@
         </div>
     </header>
 
-    <main class="tg-wrap">
+    <main class="rem-wrap">
         <div class="card">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h1>🤖 Nhắc lịch qua Telegram Bot</h1>
-                <span style="padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; background: {{ 'var(--success-soft)' if bot_configured else 'var(--danger-soft)' }}; color: {{ 'var(--success)' if bot_configured else 'var(--danger)' }};">
-                    {{ 'Server Bot: Sẵn sàng' if bot_configured else 'Thiếu TELEGRAM_BOT_TOKEN' }}
+                <h1>📧 Nhắc lịch qua Gmail</h1>
+                <span style="padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; background: {{ 'var(--success-soft)' if gmail_ready else 'var(--danger-soft)' }}; color: {{ 'var(--success)' if gmail_ready else 'var(--danger)' }};">
+                    {{ 'Gmail SMTP: Sẵn sàng' if gmail_ready else 'Thiếu GMAIL_APP_PASSWORD' }}
                 </span>
             </div>
             <p class="text-sub" style="margin-bottom: 20px;">
-                Tự động nhận tin nhắn nhắc việc trước 15 phút (khi công việc trên Lịch có đặt giờ) và tổng hợp danh sách ôn tập trong ngày.
+                Tự động gửi email nhắc việc trước 15 phút (khi công việc trên Lịch có đặt giờ) và tổng hợp danh sách ôn tập trong ngày vào hộp thư Gmail của bạn.
             </p>
 
             <div style="display: flex; gap: 10px; margin-bottom: 16px;">
-                <input type="text" id="tgChatId" class="input-field" value="{{ chat_id }}" placeholder="Nhập Telegram Chat ID của bạn (VD: 123456789)">
-                <button class="btn-primary" onclick="saveChatId()">Lưu ID</button>
+                <input type="email" id="reminderEmailInput" class="input-field" value="{{ reminder_email }}" placeholder="Nhập địa chỉ Gmail của bạn (VD: tenban@gmail.com)">
+                <button class="btn-primary" onclick="saveEmail()">Lưu Gmail</button>
             </div>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button class="btn-secondary" onclick="sendTestPing()">📨 Gửi tin nhắn thử nghiệm</button>
+                <button class="btn-secondary" onclick="sendTestEmail()">📨 Gửi email thử nghiệm</button>
                 <button class="btn-secondary" onclick="sendDailySummary()">📅 Gửi lịch học hôm nay ngay</button>
             </div>
 
-            <p id="tgFeedback" style="margin-top: 14px; font-size: 13px; color: var(--primary);"></p>
+            <p id="remFeedback" style="margin-top: 14px; font-size: 13px; color: var(--primary);"></p>
         </div>
 
         <div class="card">
-            <h3>Hướng dẫn lấy Telegram Chat ID trong 30 giây</h3>
+            <h3>Cách lấy Mật khẩu ứng dụng Gmail (App Password) trong 1 phút</h3>
             <ol class="step-list">
-                <li>Mở Telegram, tìm <b>@BotFather</b>, gõ <code>/newbot</code> để tạo bot riêng và lấy mã <b>Bot Token</b>.</li>
-                <li>Trên trang quản lý <b>Render.com</b> $\rightarrow$ <b>Environment Variables</b>, thêm biến <code>TELEGRAM_BOT_TOKEN</code> = mã token vừa tạo.</li>
-                <li>Mở cuộc trò chuyện với con bot bạn vừa tạo trên Telegram và bấm <b>Start</b> (quan trọng để bot được phép nhắn tin cho bạn).</li>
-                <li>Tìm bot <b>@userinfobot</b> trên Telegram, bấm <b>Start</b> để lấy dãy số <b>Id</b> của bạn rồi dán vào ô phía trên.</li>
+                <li>Truy cập <b>myaccount.google.com</b> → mục <b>Bảo mật (Security)</b> và đảm bảo đã bật <b>Xác minh 2 bước (2-Step Verification)</b>.</li>
+                <li>Tìm kiếm mục <b>Mật khẩu ứng dụng (App passwords)</b>, đặt tên là <code>Study Hub</code> rồi bấm <b>Tạo</b> để lấy chuỗi mật khẩu 16 ký tự.</li>
+                <li>Trên trang quản lý <b>Render.com</b> → <b>Environment Variables</b>, thêm 2 biến:
+                    <br>• <code>GMAIL_SENDER</code> = địa chỉ Gmail của bạn
+                    <br>• <code>GMAIL_APP_PASSWORD</code> = chuỗi 16 ký tự vừa tạo (viết liền không dấu cách)
+                </li>
+                <li>Nhập email nhận thông báo vào ô phía trên, bấm <b>Lưu Gmail</b> rồi bấm <b>Gửi email thử nghiệm</b>.</li>
             </ol>
         </div>
     </main>
 
     <script>
-        async function saveChatId() {
-            const chat_id = document.getElementById("tgChatId").value.trim();
-            const res = await fetch("/api/telegram/save", {
+        async function saveEmail() {
+            const email = document.getElementById("reminderEmailInput").value.trim();
+            const res = await fetch("/api/reminders/save", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ chat_id })
+                body: JSON.stringify({ email })
             });
-            if (res.ok) document.getElementById("tgFeedback").textContent = "✅ Đã lưu Telegram Chat ID.";
+            if (res.ok) document.getElementById("remFeedback").textContent = "✅ Đã lưu địa chỉ Gmail nhận thông báo.";
         }
 
-        async function sendTestPing() {
-            const fb = document.getElementById("tgFeedback");
-            fb.textContent = "Đang gửi...";
-            const res = await fetch("/api/telegram/test", { method: "POST" });
+        async function sendTestEmail() {
+            const fb = document.getElementById("remFeedback");
+            fb.textContent = "Đang gửi email thử nghiệm...";
+            const res = await fetch("/api/reminders/test", { method: "POST" });
             const data = await res.json();
             fb.textContent = res.ok ? `✅ ${data.message}` : `⚠️ ${data.error}`;
         }
 
         async function sendDailySummary() {
-            const fb = document.getElementById("tgFeedback");
+            const fb = document.getElementById("remFeedback");
             fb.textContent = "Đang tổng hợp lịch hôm nay...";
-            const res = await fetch("/api/telegram/daily-digest", { method: "POST" });
+            const res = await fetch("/api/reminders/daily-digest", { method: "POST" });
             const data = await res.json();
             fb.textContent = res.ok ? `✅ ${data.message}` : `⚠️ ${data.error}`;
         }
