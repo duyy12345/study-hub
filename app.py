@@ -24,6 +24,7 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+# Tìm và thay thế hàm extract_slide_text_from_bytes trong app.py
 def extract_slide_text_from_bytes(file_bytes, ext):
     extracted = []
     try:
@@ -31,8 +32,7 @@ def extract_slide_text_from_bytes(file_bytes, ext):
             doc = pymupdf.open(stream=file_bytes, filetype="pdf")
             for idx, page in enumerate(doc, start=1):
                 text = page.get_text("text").strip()
-                if text:
-                    extracted.append(f"--- Slide {idx} ---\n{text}")
+                extracted.append(f"--- Slide {idx} ---\n{text if text else '(Trang hình ảnh)'}")
             doc.close()
 
         elif ext == "pptx":
@@ -42,8 +42,7 @@ def extract_slide_text_from_bytes(file_bytes, ext):
                 for shape in slide.shapes:
                     if hasattr(shape, "text") and shape.text.strip():
                         slide_texts.append(shape.text.strip())
-                if slide_texts:
-                    extracted.append(f"--- Slide {idx} ---\n" + "\n".join(slide_texts))
+                extracted.append(f"--- Slide {idx} ---\n" + ("\n".join(slide_texts) if slide_texts else "(Slide trống)"))
     except Exception as e:
         return f"Không thể trích xuất văn bản: {str(e)}"
 
@@ -165,11 +164,20 @@ def lectures_page():
     cursor.execute("SELECT * FROM subjects WHERE user_id = %s ORDER BY id DESC", (uid,))
     subjects = cursor.fetchall()
     cursor.execute("""
-        SELECT id, subject_id, title, file_name, mime_type, is_reviewed
-        FROM lectures WHERE user_id = %s ORDER BY id ASC
+        SELECT id, subject_id, title, file_name, mime_type, is_reviewed, extracted_text, created_at
+        FROM lectures WHERE user_id = %s ORDER BY id DESC
     """, (uid,))
-    lectures = cursor.fetchall()
+    rows = cursor.fetchall()
     conn.close()
+
+    lectures = []
+    for r in rows:
+        txt = r.get("extracted_text") or ""
+        pages = txt.count("--- Slide ")
+        r["page_count"] = pages if pages > 0 else 1
+        r.pop("extracted_text", None)
+        lectures.append(r)
+
     return render_template("index.html", subjects=subjects, lectures=lectures)
 
 

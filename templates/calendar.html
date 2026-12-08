@@ -5,413 +5,402 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Study Hub — Lịch</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
-        .cal-layout {
-            max-width: 1100px;
+        body { overflow-y: auto; height: auto; min-height: 100vh; }
+
+        .cal-wrap {
+            max-width: 1080px;
             width: 100%;
-            margin: 24px auto;
+            margin: 24px auto 64px;
             padding: 0 24px;
             display: grid;
-            grid-template-columns: 1.35fr 1fr;
+            grid-template-columns: 380px 1fr;
             gap: 24px;
-            height: calc(100vh - 104px);
+            align-items: start;
+        }
+        @media (max-width: 840px) { .cal-wrap { grid-template-columns: 1fr; } }
+
+        .panel-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            box-shadow: var(--shadow-card);
         }
 
-        .card-clean {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 26px;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
-        }
-
-        .cal-header {
+        /* Lịch tháng thu gọn, mật độ hợp lý */
+        .cal-top {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 22px;
-        }
-        .cal-header h2 {
-            font-size: 1.15rem;
-            font-weight: 700;
-            letter-spacing: -0.3px;
-            color: #0f172a;
-        }
-        .cal-nav {
-            display: flex;
-            gap: 6px;
-        }
-        .cal-nav button {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            padding: 6px 12px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 0.82rem;
-            font-weight: 500;
-            color: #475569;
-            transition: all 0.16s ease;
-        }
-        .cal-nav button:hover {
-            background: #eef2ff;
-            border-color: #c7d2fe;
-            color: #4f46e5;
+            margin-bottom: 16px;
         }
 
         .weekdays {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
             text-align: center;
-            font-size: 0.74rem;
+            font-size: 12px;
             font-weight: 600;
-            color: #94a3b8;
-            margin-bottom: 12px;
-            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
         }
 
-        .days-grid {
+        .days-matrix {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
-            gap: 6px;
-            flex: 1;
-            transition: opacity 0.18s ease, transform 0.18s ease;
-        }
-        .days-grid.fading {
-            opacity: 0.35;
-            transform: translateY(3px);
+            gap: 4px;
         }
 
-        .day-cell {
-            border-radius: 11px;
+        .d-cell {
+            height: 40px;
+            border-radius: var(--radius-sm);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
-            font-size: 0.9rem;
+            font-size: 13px;
             font-weight: 500;
-            color: #334155;
-            transition: all 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
-            min-height: 48px;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all var(--transition);
         }
-        .day-cell:hover:not(.empty) {
-            background: #f1f5f9;
-            transform: scale(1.04);
-        }
-        .day-cell.empty { cursor: default; }
-        .day-cell.today {
+        .d-cell:hover:not(.empty) { background: var(--bg-elevated); }
+        .d-cell.empty { cursor: default; }
+        .d-cell.today {
+            color: var(--primary);
             font-weight: 700;
-            color: #4f46e5;
-            background: #eef2ff;
-            border: 1px solid #c7d2fe;
+            background: var(--primary-soft);
         }
-        .day-cell.selected {
-            background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%) !important;
+        .d-cell.selected {
+            background: var(--primary) !important;
             color: #ffffff !important;
             font-weight: 600;
-            border-color: transparent;
-            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
         }
 
-        .dot-indicator {
+        .task-dot {
             width: 5px;
             height: 5px;
             border-radius: 50%;
-            background: #06b6d4;
-            margin-top: 4px;
-            transition: background 0.15s;
+            background: var(--primary);
+            margin-top: 2px;
         }
-        .day-cell.selected .dot-indicator { background: #ffffff; }
+        .d-cell.selected .task-dot { background: #ffffff; }
 
-        .agenda-header {
+        /* Cột phải: Tiêu đề rõ tương phản + Đếm việc còn lại */
+        .agenda-top {
             display: flex;
+            align-items: center;
             justify-content: space-between;
-            align-items: baseline;
-            padding-bottom: 14px;
-            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
             margin-bottom: 16px;
         }
-        .agenda-header h3 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.2px; }
-        .agenda-count { font-size: 0.8rem; color: #4f46e5; font-weight: 600; }
+        .agenda-top h2 { color: var(--text-heading); }
 
-        .quick-add {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+        .remain-pill {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+
+        /* Ô nhập công việc: Ẩn giờ & liên kết cho đến khi bấm vào */
+        .task-composer {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 12px;
             margin-bottom: 16px;
+            transition: border-color var(--transition);
         }
-        .quick-add input[type="text"] {
-            width: 100%;
-            padding: 10px 13px;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            font-size: 0.89rem;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-        .quick-add input[type="text"]:focus {
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08);
-        }
-        .quick-options {
-            display: flex;
-            gap: 8px;
-        }
-        .quick-options input, .quick-options select {
-            padding: 6px 9px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            font-size: 0.8rem;
-            color: #475569;
-            background: #f8fafc;
-            outline: none;
-        }
-        .quick-options select { flex: 1; }
+        .task-composer:focus-within { border-color: var(--primary); }
 
-        .agenda-list {
-            flex: 1;
-            overflow-y: auto;
+        .composer-extra {
+            display: none;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .task-composer.open .composer-extra { display: flex; }
+
+        .composer-extra input, .composer-extra select {
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+        }
+
+        /* Danh sách công việc */
+        .task-list {
             list-style: none;
             display: flex;
             flex-direction: column;
             gap: 8px;
         }
-        .agenda-item {
+
+        .task-row {
             display: flex;
             align-items: center;
-            gap: 11px;
-            padding: 11px 13px;
-            border-radius: 10px;
-            background: #f8fafc;
-            border: 1px solid transparent;
-            transition: all 0.16s ease;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-left-width: 4px;
+            transition: all var(--transition);
         }
-        .agenda-item:hover {
-            background: #eef2ff;
-            border-color: #c7d2fe;
+        .prio-high { border-left-color: var(--danger); }
+        .prio-med { border-left-color: var(--warning); }
+        .prio-low { border-left-color: var(--primary); }
+
+        .task-row.done { opacity: 0.6; }
+        .task-row.done .t-name { text-decoration: line-through; color: var(--text-muted); }
+
+        .t-info { flex: 1; min-width: 0; }
+        .t-name { font-size: 14px; font-weight: 500; color: var(--text-heading); display: block; }
+        .t-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .t-meta a { color: var(--primary); text-decoration: none; font-weight: 600; }
+
+        .empty-agenda {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--text-muted);
         }
-        .agenda-item input[type="checkbox"] {
-            accent-color: #4f46e5;
-            width: 15px;
-            height: 15px;
-        }
-        .agenda-item.done .item-title {
-            text-decoration: line-through;
-            color: #94a3b8;
-        }
-        .item-body { flex: 1; min-width: 0; }
-        .item-title { font-size: 0.89rem; font-weight: 500; display: block; color: #1e293b; }
-        .item-sub { font-size: 0.77rem; color: #64748b; margin-top: 3px; display: flex; gap: 10px; }
-        .item-sub a { color: #4f46e5; text-decoration: none; font-weight: 600; }
-        .btn-remove {
-            background: none;
-            border: none;
-            color: #cbd5e1;
-            cursor: pointer;
-            font-size: 0.88rem;
-            padding: 4px;
-            transition: color 0.15s;
-        }
-        .btn-remove:hover { color: #ef4444; }
     </style>
 </head>
 <body>
+    {% set user_name = session.get('full_name', 'User') %}
     <header class="topbar">
-        <div class="top-left">
-            <span class="brand">Study Hub</span>
-            <span class="divider">/</span>
-            <span style="font-size: 0.9rem; color: #64748b;">Lịch & Công việc</span>
-        </div>
+        <a href="/" class="top-left">
+            <div class="brand-logo">S</div>
+            <span class="brand-name">Study <span>Hub</span></span>
+        </a>
 
         <nav class="nav-links">
-            <a href="/">Bài giảng</a>
-            <a href="/notes">Ghi chú</a>
-            <a href="/calendar" class="active">Lịch</a>
-            <a href="/logout" class="logout-link">Thoát</a>
+            <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
+            <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
+            <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
+            <a href="/calendar" class="active">📅 <span class="nav-text">Lịch</span></a>
         </nav>
+
+        <div class="top-right">
+            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
+            <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
+                <div class="avatar-circle">{{ user_name[0] | upper }}</div>
+                <span class="avatar-name">{{ user_name }}</span>
+            </button>
+            <div class="avatar-menu" id="avatarMenu">
+                <div class="avatar-menu-header">
+                    <div>{{ user_name }}</div>
+                    <span>Phím tắt: N (Ghi chú), / (Tìm)</span>
+                </div>
+                <a href="/logout">🚪 Đăng xuất</a>
+            </div>
+        </div>
     </header>
 
-    <main class="cal-layout">
-        <section class="card-clean">
-            <div class="cal-header">
-                <h2 id="monthYearLabel"></h2>
-                <div class="cal-nav">
-                    <button onclick="changeMonth(-1)">‹ Trước</button>
-                    <button onclick="goToday()">Hôm nay</button>
-                    <button onclick="changeMonth(1)">Sau ›</button>
+    <main class="cal-wrap">
+        <!-- LỊCH THÁNG GỌN -->
+        <section class="panel-card">
+            <div class="cal-top">
+                <h3 id="monthLabel"></h3>
+                <div style="display: flex; gap: 6px;">
+                    <button class="btn-secondary btn-sm" onclick="shiftMonth(-1)">‹</button>
+                    <button class="btn-secondary btn-sm" onclick="jumpToday()">Hôm nay</button>
+                    <button class="btn-secondary btn-sm" onclick="shiftMonth(1)">›</button>
                 </div>
             </div>
             <div class="weekdays">
                 <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
             </div>
-            <div class="days-grid" id="daysGrid"></div>
+            <div class="days-matrix" id="daysMatrix"></div>
         </section>
 
-        <section class="card-clean">
-            <div class="agenda-header">
-                <h3 id="selectedDateTitle">Hôm nay</h3>
-                <span class="agenda-count" id="progressText">Trống</span>
+        <!-- DANH SÁCH VIỆC TRONG NGÀY -->
+        <section class="panel-card">
+            <div class="agenda-top">
+                <h2 id="dayHeading">Hôm nay</h2>
+                <span class="remain-pill" id="remainCounter">0 việc còn lại</span>
             </div>
 
-            <form class="quick-add" id="taskForm">
-                <input type="text" id="taskTitle" required placeholder="Gõ việc cần làm rồi nhấn Enter...">
-                <div class="quick-options">
-                    <input type="time" id="taskStart" title="Giờ nhắc nhở (tùy chọn)">
-                    <select id="taskLecture">
-                        <option value="">Gắn bài giảng (tùy chọn)</option>
+            <form class="task-composer" id="taskComposer">
+                <input type="text" id="taskTitleInput" class="input-field" style="background: var(--bg-card);" required
+                       placeholder="Thêm việc cần làm..." onfocus="document.getElementById('taskComposer').classList.add('open')">
+                <div class="composer-extra">
+                    <input type="time" id="taskTimeInput" title="Giờ nhắc">
+                    <select id="taskPrioInput">
+                        <option value="low">Ưu tiên: Thấp</option>
+                        <option value="med">Ưu tiên: Trung bình</option>
+                        <option value="high">Ưu tiên: Cao</option>
+                    </select>
+                    <select id="taskLecInput" style="flex: 1; min-width: 140px;">
+                        <option value="">Liên kết bài giảng...</option>
                         {% for lec in lectures %}
                         <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
                         {% endfor %}
                     </select>
+                    <button type="submit" class="btn-primary btn-sm">Thêm</button>
                 </div>
             </form>
 
-            <ul class="agenda-list" id="agendaList"></ul>
+            <ul class="task-list" id="taskList"></ul>
         </section>
     </main>
 
     <script>
-        let currentViewDate = new Date();
-        const todayStr = formatDateISO(new Date());
-        let selectedDateStr = todayStr;
-        let allEvents = [];
+        let viewDate = new Date();
+        const todayISO = toISO(new Date());
+        let selectedISO = todayISO;
+        let allTasks = [];
 
-        function formatDateISO(d) {
-            const offset = d.getTimezoneOffset();
-            return new Date(d.getTime() - offset * 60000).toISOString().split("T")[0];
+        function toISO(d) {
+            const off = d.getTimezoneOffset();
+            return new Date(d.getTime() - off * 60000).toISOString().split("T")[0];
         }
 
-        async function initCalendar() {
+        function packTaskTitle(prio, raw) {
+            return `[P:${prio}] ${raw}`;
+        }
+
+        function unpackTaskTitle(stored) {
+            const m = (stored || "").match(/^\[P:(high|med|low)\] (.*)$/);
+            if (m) return { prio: m[1], text: m[2] };
+            return { prio: "low", text: stored || "" };
+        }
+
+        async function refreshCalendar() {
             const res = await fetch("/api/tasks");
-            allEvents = await res.json();
-            renderGrid();
-            loadDayTasks(selectedDateStr);
+            allTasks = await res.json();
+            renderCalendarMatrix();
+            loadTasksForDate(selectedISO);
         }
 
-        function renderGrid(animate = false) {
-            const grid = document.getElementById("daysGrid");
-            if (animate) grid.classList.add("fading");
+        function renderCalendarMatrix() {
+            const y = viewDate.getFullYear();
+            const m = viewDate.getMonth();
+            document.getElementById("monthLabel").textContent = `Tháng ${m + 1}, ${y}`;
 
-            setTimeout(() => {
-                const year = currentViewDate.getFullYear();
-                const month = currentViewDate.getMonth();
-                document.getElementById("monthYearLabel").textContent = `Tháng ${month + 1}, ${year}`;
+            const first = new Date(y, m, 1).getDay();
+            const pad = first === 0 ? 6 : first - 1;
+            const totalDays = new Date(y, m + 1, 0).getDate();
+            const busyDates = new Set(allTasks.filter(t => !t.is_done).map(t => t.due_date));
 
-                const firstDay = new Date(year, month, 1).getDay();
-                const startOffset = firstDay === 0 ? 6 : firstDay - 1;
-                const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const grid = document.getElementById("daysMatrix");
+            grid.innerHTML = "";
 
-                grid.innerHTML = "";
+            for (let i = 0; i < pad; i++) grid.innerHTML += `<div class="d-cell empty"></div>`;
 
-                for (let i = 0; i < startOffset; i++) {
-                    grid.innerHTML += `<div class="day-cell empty"></div>`;
-                }
-
-                const eventDates = new Set(allEvents.map(e => e.due_date));
-
-                for (let day = 1; day <= daysInMonth; day++) {
-                    const dateObj = new Date(year, month, day);
-                    const dateISO = formatDateISO(dateObj);
-                    const isToday = dateISO === todayStr ? "today" : "";
-                    const isSelected = dateISO === selectedDateStr ? "selected" : "";
-                    const hasDot = eventDates.has(dateISO) ? `<span class="dot-indicator"></span>` : "";
-
-                    const cell = document.createElement("div");
-                    cell.className = `day-cell ${isToday} ${isSelected}`;
-                    cell.innerHTML = `<span>${day}</span>${hasDot}`;
-                    cell.onclick = () => {
-                        selectedDateStr = dateISO;
-                        renderGrid(false);
-                        loadDayTasks(dateISO);
-                    };
-                    grid.appendChild(cell);
-                }
-
-                grid.classList.remove("fading");
-            }, animate ? 90 : 0);
+            for (let d = 1; d <= totalDays; d++) {
+                const iso = toISO(new Date(y, m, d));
+                const cell = document.createElement("div");
+                cell.className = `d-cell ${iso === todayISO ? "today" : ""} ${iso === selectedISO ? "selected" : ""}`;
+                cell.innerHTML = `<span>${d}</span>${busyDates.has(iso) ? '<span class="task-dot"></span>' : ''}`;
+                cell.onclick = () => {
+                    selectedISO = iso;
+                    renderCalendarMatrix();
+                    loadTasksForDate(iso);
+                };
+                grid.appendChild(cell);
+            }
         }
 
-        async function loadDayTasks(dateISO) {
-            const [y, m, d] = dateISO.split("-");
-            document.getElementById("selectedDateTitle").textContent =
-                dateISO === todayStr ? `Hôm nay, ${d}/${m}` : `Ngày ${d}/${m}/${y}`;
+        async function loadTasksForDate(iso) {
+            const [y, m, d] = iso.split("-");
+            document.getElementById("dayHeading").textContent =
+                iso === todayISO ? `Hôm nay, ${d}/${m}` : `Ngày ${d}/${m}/${y}`;
 
-            const res = await fetch(`/api/tasks?date=${dateISO}`);
-            const tasks = await res.json();
-            const list = document.getElementById("agendaList");
-            list.innerHTML = "";
+            const res = await fetch(`/api/tasks?date=${iso}`);
+            const listData = await res.json();
+            const ul = document.getElementById("taskList");
+            ul.innerHTML = "";
 
-            let done = 0;
-            tasks.forEach(t => {
-                if (t.is_done) done++;
+            const remaining = listData.filter(t => !t.is_done).length;
+            document.getElementById("remainCounter").textContent = `${remaining} việc còn lại`;
+
+            if (!listData.length) {
+                ul.innerHTML = `
+                    <div class="empty-agenda">
+                        <div style="font-size: 28px; margin-bottom: 8px;">📋</div>
+                        <div>Chưa có việc nào, thêm việc đầu tiên nhé!</div>
+                    </div>
+                `;
+                return;
+            }
+
+            listData.forEach(t => {
+                const { prio, text } = unpackTaskTitle(t.title);
                 const li = document.createElement("li");
-                li.className = `agenda-item ${t.is_done ? "done" : ""}`;
+                li.className = `task-row prio-${prio} ${t.is_done ? "done" : ""}`;
 
-                const timeHtml = t.start_time ? `<span>${t.start_time}</span>` : "";
-                const lecHtml = t.lecture_id ? `<a href="/?lecture=${t.lecture_id}">↗ ${t.lecture_title}</a>` : "";
+                const timeTag = t.start_time ? `<span>🕒 ${t.start_time}</span>` : "";
+                const lecTag = t.lecture_id ? `<a href="/lectures?lecture=${t.lecture_id}">📚 ${t.lecture_title}</a>` : "";
 
                 li.innerHTML = `
-                    <input type="checkbox" ${t.is_done ? "checked" : ""} onchange="toggleTask(${t.id})">
-                    <div class="item-body">
-                        <span class="item-title">${t.title}</span>
-                        ${(timeHtml || lecHtml) ? `<div class="item-sub">${timeHtml}${lecHtml}</div>` : ""}
+                    <input type="checkbox" style="accent-color: var(--primary); width: 16px; height: 16px;" ${t.is_done ? "checked" : ""} onchange="toggleTaskDone(${t.id})">
+                    <div class="t-info">
+                        <span class="t-name">${text}</span>
+                        ${(timeTag || lecTag) ? `<div class="t-meta">${timeTag}${lecTag}</div>` : ""}
                     </div>
-                    <button class="btn-remove" onclick="deleteTask(${t.id})" title="Xóa">✕</button>
+                    <button class="btn-secondary btn-sm" style="color: var(--danger); padding: 4px 8px;" onclick="removeTask(${t.id})">✕</button>
                 `;
-                list.appendChild(li);
+                ul.appendChild(li);
             });
-
-            document.getElementById("progressText").textContent =
-                tasks.length ? `${done}/${tasks.length} xong` : "Trống";
         }
 
-        document.getElementById("taskForm").addEventListener("submit", async (e) => {
+        document.getElementById("taskComposer").addEventListener("submit", async (e) => {
             e.preventDefault();
-            const titleInput = document.getElementById("taskTitle");
-            if (!titleInput.value.trim()) return;
+            const titleIn = document.getElementById("taskTitleInput");
+            const raw = titleIn.value.trim();
+            if (!raw) return;
 
+            const prio = document.getElementById("taskPrioInput").value;
             await fetch("/api/tasks", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    title: titleInput.value,
-                    due_date: selectedDateStr,
-                    start_time: document.getElementById("taskStart").value,
-                    lecture_id: document.getElementById("taskLecture").value
+                    title: packTaskTitle(prio, raw),
+                    due_date: selectedISO,
+                    start_time: document.getElementById("taskTimeInput").value,
+                    lecture_id: document.getElementById("taskLecInput").value
                 })
             });
 
-            titleInput.value = "";
-            document.getElementById("taskStart").value = "";
-            await initCalendar();
+            titleIn.value = "";
+            document.getElementById("taskTimeInput").value = "";
+            document.getElementById("taskComposer").classList.remove("open");
+            await refreshCalendar();
         });
 
-        async function toggleTask(id) {
+        async function toggleTaskDone(id) {
             await fetch(`/api/tasks/${id}/toggle`, { method: "POST" });
-            await initCalendar();
+            await refreshCalendar();
         }
 
-        async function deleteTask(id) {
+        async function removeTask(id) {
             await fetch(`/api/tasks/${id}`, { method: "DELETE" });
-            await initCalendar();
+            await refreshCalendar();
         }
 
-        function changeMonth(delta) {
-            currentViewDate.setMonth(currentViewDate.getMonth() + delta);
-            renderGrid(true);
+        function shiftMonth(delta) {
+            viewDate.setMonth(viewDate.getMonth() + delta);
+            renderCalendarMatrix();
         }
 
-        function goToday() {
-            currentViewDate = new Date();
-            selectedDateStr = todayStr;
-            renderGrid(true);
-            loadDayTasks(selectedDateStr);
+        function jumpToday() {
+            viewDate = new Date();
+            selectedISO = todayISO;
+            renderCalendarMatrix();
+            loadTasksForDate(selectedISO);
         }
 
-        initCalendar();
+        refreshCalendar();
     </script>
 </body>
 </html>

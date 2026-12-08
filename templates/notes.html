@@ -3,407 +3,404 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Ghi chú</title>
+    <title>Study Hub — Lịch</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
         body { overflow-y: auto; height: auto; min-height: 100vh; }
 
-        .keep-container {
+        .cal-wrap {
             max-width: 1080px;
             width: 100%;
-            margin: 28px auto;
-            padding: 0 20px;
+            margin: 24px auto 64px;
+            padding: 0 24px;
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+        @media (max-width: 840px) { .cal-wrap { grid-template-columns: 1fr; } }
+
+        .panel-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            box-shadow: var(--shadow-card);
         }
 
-        .keep-top {
-            max-width: 600px;
-            margin: 0 auto 32px auto;
+        /* Lịch tháng thu gọn, mật độ hợp lý */
+        .cal-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .days-matrix {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+
+        .d-cell {
+            height: 40px;
+            border-radius: var(--radius-sm);
             display: flex;
             flex-direction: column;
-            gap: 14px;
-        }
-
-        .search-bar {
-            width: 100%;
-            padding: 11px 16px;
-            border: 1px solid #e2e8f0;
-            border-radius: 11px;
-            background: #ffffff;
-            font-size: 0.9rem;
-            outline: none;
-            transition: all 0.2s;
-        }
-        .search-bar:focus {
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08);
-            border-color: #4f46e5;
-        }
-
-        .create-box {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 16px 18px;
-            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-            transition: background-color 0.2s ease;
-        }
-        .create-box input {
-            width: 100%;
-            border: none;
-            background: transparent;
-            font-size: 0.98rem;
-            font-weight: 600;
-            margin-bottom: 8px;
-            outline: none;
-            color: #0f172a;
-        }
-        .create-box textarea {
-            width: 100%;
-            border: none;
-            background: transparent;
-            resize: none;
-            font-size: 0.92rem;
-            line-height: 1.55;
-            outline: none;
-            color: #334155;
-            min-height: 54px;
-        }
-        .create-footer {
-            display: flex;
             align-items: center;
-            justify-content: space-between;
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(15, 23, 42, 0.06);
-        }
-
-        .color-dots { display: flex; gap: 7px; align-items: center; }
-        .c-dot {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            border: 1px solid #cbd5e1;
-            cursor: pointer;
-            transition: transform 0.15s;
-        }
-        .c-dot:hover { transform: scale(1.15); }
-        .c-dot.active { outline: 2px solid #4f46e5; outline-offset: 1px; }
-
-        .section-label {
-            font-size: 0.75rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: #4f46e5;
-            margin: 18px 0 10px 4px;
-        }
-
-        .notes-grid {
-            column-count: 4;
-            column-gap: 14px;
-        }
-        @media (max-width: 960px) { .notes-grid { column-count: 3; } }
-        @media (max-width: 680px) { .notes-grid { column-count: 2; } }
-        @media (max-width: 440px) { .notes-grid { column-count: 1; } }
-
-        .note-card {
-            break-inside: avoid;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 13px;
-            padding: 15px 16px;
-            margin-bottom: 14px;
-            cursor: pointer;
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
-            position: relative;
-        }
-        .note-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
-        }
-        .note-card h4 {
-            font-size: 0.95rem;
-            font-weight: 600;
-            margin-bottom: 6px;
-            color: #0f172a;
-            word-break: break-word;
-        }
-        .note-card p {
-            font-size: 0.88rem;
-            line-height: 1.55;
-            color: #334155;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-        .note-card-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 12px;
-            font-size: 0.74rem;
-            color: #64748b;
-            opacity: 0;
-            transition: opacity 0.15s;
-        }
-        .note-card:hover .note-card-footer { opacity: 1; }
-
-        .card-action-btn {
-            background: rgba(255, 255, 255, 0.8);
-            border: 1px solid rgba(15, 23, 42, 0.1);
-            border-radius: 6px;
-            padding: 3px 8px;
-            font-size: 0.75rem;
+            justify-content: center;
+            font-size: 13px;
             font-weight: 500;
+            color: var(--text-primary);
             cursor: pointer;
-            color: #334155;
+            transition: all var(--transition);
         }
-        .card-action-btn:hover { background: #ffffff; color: #4f46e5; }
+        .d-cell:hover:not(.empty) { background: var(--bg-elevated); }
+        .d-cell.empty { cursor: default; }
+        .d-cell.today {
+            color: var(--primary);
+            font-weight: 700;
+            background: var(--primary-soft);
+        }
+        .d-cell.selected {
+            background: var(--primary) !important;
+            color: #ffffff !important;
+            font-weight: 600;
+        }
+
+        .task-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--primary);
+            margin-top: 2px;
+        }
+        .d-cell.selected .task-dot { background: #ffffff; }
+
+        /* Cột phải: Tiêu đề rõ tương phản + Đếm việc còn lại */
+        .agenda-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 16px;
+        }
+        .agenda-top h2 { color: var(--text-heading); }
+
+        .remain-pill {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+
+        /* Ô nhập công việc: Ẩn giờ & liên kết cho đến khi bấm vào */
+        .task-composer {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            margin-bottom: 16px;
+            transition: border-color var(--transition);
+        }
+        .task-composer:focus-within { border-color: var(--primary); }
+
+        .composer-extra {
+            display: none;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .task-composer.open .composer-extra { display: flex; }
+
+        .composer-extra input, .composer-extra select {
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+        }
+
+        /* Danh sách công việc */
+        .task-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .task-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-left-width: 4px;
+            transition: all var(--transition);
+        }
+        .prio-high { border-left-color: var(--danger); }
+        .prio-med { border-left-color: var(--warning); }
+        .prio-low { border-left-color: var(--primary); }
+
+        .task-row.done { opacity: 0.6; }
+        .task-row.done .t-name { text-decoration: line-through; color: var(--text-muted); }
+
+        .t-info { flex: 1; min-width: 0; }
+        .t-name { font-size: 14px; font-weight: 500; color: var(--text-heading); display: block; }
+        .t-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .t-meta a { color: var(--primary); text-decoration: none; font-weight: 600; }
+
+        .empty-agenda {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--text-muted);
+        }
     </style>
 </head>
 <body>
+    {% set user_name = session.get('full_name', 'User') %}
     <header class="topbar">
-        <div class="top-left">
-            <span class="brand">Study Hub</span>
-            <span class="divider">/</span>
-            <span style="font-size: 0.9rem; color: #64748b;">Ghi chú nhanh</span>
-        </div>
+        <a href="/" class="top-left">
+            <div class="brand-logo">S</div>
+            <span class="brand-name">Study <span>Hub</span></span>
+        </a>
 
         <nav class="nav-links">
-            <a href="/">Bài giảng</a>
-            <a href="/notes" class="active">Ghi chú</a>
-            <a href="/calendar">Lịch</a>
-            <a href="/logout" class="logout-link">Thoát</a>
+            <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
+            <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
+            <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
+            <a href="/calendar" class="active">📅 <span class="nav-text">Lịch</span></a>
         </nav>
+
+        <div class="top-right">
+            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
+            <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
+                <div class="avatar-circle">{{ user_name[0] | upper }}</div>
+                <span class="avatar-name">{{ user_name }}</span>
+            </button>
+            <div class="avatar-menu" id="avatarMenu">
+                <div class="avatar-menu-header">
+                    <div>{{ user_name }}</div>
+                    <span>Phím tắt: N (Ghi chú), / (Tìm)</span>
+                </div>
+                <a href="/logout">🚪 Đăng xuất</a>
+            </div>
+        </div>
     </header>
 
-    <main class="keep-container">
-        <div class="keep-top">
-            <input type="text" class="search-bar" id="searchNotesInput" placeholder="Tìm kiếm trong ghi chú..." onkeyup="renderNotes()">
-
-            <div class="create-box" id="createBox">
-                <input type="text" id="newNoteTitle" placeholder="Tiêu đề...">
-                <textarea id="newNoteContent" placeholder="Tạo ghi chú mới..."></textarea>
-                <div class="create-footer">
-                    <div class="color-dots" id="newColorPicker">
-                        <span class="c-dot active" data-color="#ffffff" style="background:#ffffff;" onclick="pickNewColor('#ffffff', this)"></span>
-                        <span class="c-dot" data-color="#fef9c3" style="background:#fef9c3;" onclick="pickNewColor('#fef9c3', this)"></span>
-                        <span class="c-dot" data-color="#dcfce7" style="background:#dcfce7;" onclick="pickNewColor('#dcfce7', this)"></span>
-                        <span class="c-dot" data-color="#dbeafe" style="background:#dbeafe;" onclick="pickNewColor('#dbeafe', this)"></span>
-                        <span class="c-dot" data-color="#f3e8ff" style="background:#f3e8ff;" onclick="pickNewColor('#f3e8ff', this)"></span>
-                        <span class="c-dot" data-color="#fee2e2" style="background:#fee2e2;" onclick="pickNewColor('#fee2e2', this)"></span>
-                    </div>
-                    <div style="display: flex; gap: 8px;">
-                        <button type="button" class="btn-ghost btn-xs" id="btnNewPin" onclick="toggleNewPin()">Ghim</button>
-                        <button type="button" class="btn-dark btn-xs" onclick="saveNewNote()">Lưu thẻ</button>
-                    </div>
+    <main class="cal-wrap">
+        <!-- LỊCH THÁNG GỌN -->
+        <section class="panel-card">
+            <div class="cal-top">
+                <h3 id="monthLabel"></h3>
+                <div style="display: flex; gap: 6px;">
+                    <button class="btn-secondary btn-sm" onclick="shiftMonth(-1)">‹</button>
+                    <button class="btn-secondary btn-sm" onclick="jumpToday()">Hôm nay</button>
+                    <button class="btn-secondary btn-sm" onclick="shiftMonth(1)">›</button>
                 </div>
             </div>
-        </div>
+            <div class="weekdays">
+                <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
+            </div>
+            <div class="days-matrix" id="daysMatrix"></div>
+        </section>
 
-        <div id="pinnedSection" style="display: none;">
-            <div class="section-label">Được ghim</div>
-            <div class="notes-grid" id="pinnedGrid"></div>
-        </div>
+        <!-- DANH SÁCH VIỆC TRONG NGÀY -->
+        <section class="panel-card">
+            <div class="agenda-top">
+                <h2 id="dayHeading">Hôm nay</h2>
+                <span class="remain-pill" id="remainCounter">0 việc còn lại</span>
+            </div>
 
-        <div id="othersSection">
-            <div class="section-label" id="othersLabel" style="display: none;">Khác</div>
-            <div class="notes-grid" id="othersGrid"></div>
-        </div>
+            <form class="task-composer" id="taskComposer">
+                <input type="text" id="taskTitleInput" class="input-field" style="background: var(--bg-card);" required
+                       placeholder="Thêm việc cần làm..." onfocus="document.getElementById('taskComposer').classList.add('open')">
+                <div class="composer-extra">
+                    <input type="time" id="taskTimeInput" title="Giờ nhắc">
+                    <select id="taskPrioInput">
+                        <option value="low">Ưu tiên: Thấp</option>
+                        <option value="med">Ưu tiên: Trung bình</option>
+                        <option value="high">Ưu tiên: Cao</option>
+                    </select>
+                    <select id="taskLecInput" style="flex: 1; min-width: 140px;">
+                        <option value="">Liên kết bài giảng...</option>
+                        {% for lec in lectures %}
+                        <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn-primary btn-sm">Thêm</button>
+                </div>
+            </form>
+
+            <ul class="task-list" id="taskList"></ul>
+        </section>
     </main>
 
-    <div class="modal" id="editNoteModal">
-        <div class="modal-card" id="editModalCard" style="width: 480px; transition: background-color 0.2s;">
-            <input type="hidden" id="editNoteId">
-            <input type="text" id="editNoteTitle" placeholder="Tiêu đề" style="width:100%; border:none; background:transparent; font-size:1.05rem; font-weight:600; margin-bottom:10px; outline:none;">
-            <textarea id="editNoteContent" rows="7" placeholder="Nội dung ghi chú..." style="width:100%; border:none; background:transparent; resize:vertical; font-size:0.93rem; line-height:1.6; outline:none;"></textarea>
-
-            <div class="create-footer">
-                <div class="color-dots" id="editColorPicker">
-                    <span class="c-dot" data-color="#ffffff" style="background:#ffffff;" onclick="pickEditColor('#ffffff')"></span>
-                    <span class="c-dot" data-color="#fef9c3" style="background:#fef9c3;" onclick="pickEditColor('#fef9c3')"></span>
-                    <span class="c-dot" data-color="#dcfce7" style="background:#dcfce7;" onclick="pickEditColor('#dcfce7')"></span>
-                    <span class="c-dot" data-color="#dbeafe" style="background:#dbeafe;" onclick="pickEditColor('#dbeafe')"></span>
-                    <span class="c-dot" data-color="#f3e8ff" style="background:#f3e8ff;" onclick="pickEditColor('#f3e8ff')"></span>
-                    <span class="c-dot" data-color="#fee2e2" style="background:#fee2e2;" onclick="pickEditColor('#fee2e2')"></span>
-                </div>
-                <div style="display: flex; gap: 8px;">
-                    <button type="button" class="btn-ghost btn-xs" style="color:#ef4444;" onclick="deleteEditingNote()">Xóa</button>
-                    <button type="button" class="btn-ghost btn-xs" id="btnEditPin" onclick="toggleEditPin()">Ghim</button>
-                    <button type="button" class="btn-dark btn-xs" onclick="updateEditingNote()">Xong</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <script>
-        let allNotes = [];
-        let newColor = "#ffffff";
-        let newPinned = false;
-        let editColor = "#ffffff";
-        let editPinned = false;
+        let viewDate = new Date();
+        const todayISO = toISO(new Date());
+        let selectedISO = todayISO;
+        let allTasks = [];
 
-        function pickNewColor(color, el) {
-            newColor = color;
-            document.getElementById("createBox").style.backgroundColor = color;
-            document.querySelectorAll("#newColorPicker .c-dot").forEach(d => d.classList.remove("active"));
-            el.classList.add("active");
+        function toISO(d) {
+            const off = d.getTimezoneOffset();
+            return new Date(d.getTime() - off * 60000).toISOString().split("T")[0];
         }
 
-        function toggleNewPin() {
-            newPinned = !newPinned;
-            const btn = document.getElementById("btnNewPin");
-            btn.style.background = newPinned ? "#4f46e5" : "#ffffff";
-            btn.style.color = newPinned ? "#ffffff" : "#334155";
+        function packTaskTitle(prio, raw) {
+            return `[P:${prio}] ${raw}`;
         }
 
-        async function fetchNotes() {
-            const res = await fetch("/api/notes");
-            allNotes = await res.json();
-            renderNotes();
+        function unpackTaskTitle(stored) {
+            const m = (stored || "").match(/^\[P:(high|med|low)\] (.*)$/);
+            if (m) return { prio: m[1], text: m[2] };
+            return { prio: "low", text: stored || "" };
         }
 
-        function renderNotes() {
-            const q = document.getElementById("searchNotesInput").value.toLowerCase().trim();
-            const pinnedGrid = document.getElementById("pinnedGrid");
-            const othersGrid = document.getElementById("othersGrid");
-            pinnedGrid.innerHTML = "";
-            othersGrid.innerHTML = "";
+        async function refreshCalendar() {
+            const res = await fetch("/api/tasks");
+            allTasks = await res.json();
+            renderCalendarMatrix();
+            loadTasksForDate(selectedISO);
+        }
 
-            const filtered = allNotes.filter(n =>
-                (n.title || "").toLowerCase().includes(q) ||
-                (n.content || "").toLowerCase().includes(q)
-            );
+        function renderCalendarMatrix() {
+            const y = viewDate.getFullYear();
+            const m = viewDate.getMonth();
+            document.getElementById("monthLabel").textContent = `Tháng ${m + 1}, ${y}`;
 
-            let pinCount = 0;
-            let otherCount = 0;
+            const first = new Date(y, m, 1).getDay();
+            const pad = first === 0 ? 6 : first - 1;
+            const totalDays = new Date(y, m + 1, 0).getDate();
+            const busyDates = new Set(allTasks.filter(t => !t.is_done).map(t => t.due_date));
 
-            filtered.forEach(note => {
-                const card = document.createElement("div");
-                card.className = "note-card";
-                card.style.backgroundColor = note.color || "#ffffff";
-                card.onclick = () => openEditModal(note);
+            const grid = document.getElementById("daysMatrix");
+            grid.innerHTML = "";
 
-                card.innerHTML = `
-                    ${note.title ? `<h4>${escapeHtml(note.title)}</h4>` : ""}
-                    <p>${escapeHtml(note.content || "")}</p>
-                    <div class="note-card-footer">
-                        <span>${note.updated_str || ""}</span>
-                        <button class="card-action-btn" onclick="quickTogglePin(event, ${note.id})">
-                            ${note.is_pinned ? "Bỏ ghim" : "Ghim"}
-                        </button>
+            for (let i = 0; i < pad; i++) grid.innerHTML += `<div class="d-cell empty"></div>`;
+
+            for (let d = 1; d <= totalDays; d++) {
+                const iso = toISO(new Date(y, m, d));
+                const cell = document.createElement("div");
+                cell.className = `d-cell ${iso === todayISO ? "today" : ""} ${iso === selectedISO ? "selected" : ""}`;
+                cell.innerHTML = `<span>${d}</span>${busyDates.has(iso) ? '<span class="task-dot"></span>' : ''}`;
+                cell.onclick = () => {
+                    selectedISO = iso;
+                    renderCalendarMatrix();
+                    loadTasksForDate(iso);
+                };
+                grid.appendChild(cell);
+            }
+        }
+
+        async function loadTasksForDate(iso) {
+            const [y, m, d] = iso.split("-");
+            document.getElementById("dayHeading").textContent =
+                iso === todayISO ? `Hôm nay, ${d}/${m}` : `Ngày ${d}/${m}/${y}`;
+
+            const res = await fetch(`/api/tasks?date=${iso}`);
+            const listData = await res.json();
+            const ul = document.getElementById("taskList");
+            ul.innerHTML = "";
+
+            const remaining = listData.filter(t => !t.is_done).length;
+            document.getElementById("remainCounter").textContent = `${remaining} việc còn lại`;
+
+            if (!listData.length) {
+                ul.innerHTML = `
+                    <div class="empty-agenda">
+                        <div style="font-size: 28px; margin-bottom: 8px;">📋</div>
+                        <div>Chưa có việc nào, thêm việc đầu tiên nhé!</div>
                     </div>
                 `;
+                return;
+            }
 
-                if (note.is_pinned) {
-                    pinnedGrid.appendChild(card);
-                    pinCount++;
-                } else {
-                    othersGrid.appendChild(card);
-                    otherCount++;
-                }
+            listData.forEach(t => {
+                const { prio, text } = unpackTaskTitle(t.title);
+                const li = document.createElement("li");
+                li.className = `task-row prio-${prio} ${t.is_done ? "done" : ""}`;
+
+                const timeTag = t.start_time ? `<span>🕒 ${t.start_time}</span>` : "";
+                const lecTag = t.lecture_id ? `<a href="/lectures?lecture=${t.lecture_id}">📚 ${t.lecture_title}</a>` : "";
+
+                li.innerHTML = `
+                    <input type="checkbox" style="accent-color: var(--primary); width: 16px; height: 16px;" ${t.is_done ? "checked" : ""} onchange="toggleTaskDone(${t.id})">
+                    <div class="t-info">
+                        <span class="t-name">${text}</span>
+                        ${(timeTag || lecTag) ? `<div class="t-meta">${timeTag}${lecTag}</div>` : ""}
+                    </div>
+                    <button class="btn-secondary btn-sm" style="color: var(--danger); padding: 4px 8px;" onclick="removeTask(${t.id})">✕</button>
+                `;
+                ul.appendChild(li);
             });
-
-            document.getElementById("pinnedSection").style.display = pinCount > 0 ? "block" : "none";
-            document.getElementById("othersLabel").style.display = (pinCount > 0 && otherCount > 0) ? "block" : "none";
         }
 
-        function escapeHtml(str) {
-            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
+        document.getElementById("taskComposer").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const titleIn = document.getElementById("taskTitleInput");
+            const raw = titleIn.value.trim();
+            if (!raw) return;
 
-        async function saveNewNote() {
-            const title = document.getElementById("newNoteTitle").value.trim();
-            const content = document.getElementById("newNoteContent").value.trim();
-            if (!title && !content) return;
-
-            await fetch("/api/notes", {
+            const prio = document.getElementById("taskPrioInput").value;
+            await fetch("/api/tasks", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title, content, color: newColor, is_pinned: newPinned })
-            });
-
-            document.getElementById("newNoteTitle").value = "";
-            document.getElementById("newNoteContent").value = "";
-            newColor = "#ffffff";
-            newPinned = false;
-            document.getElementById("createBox").style.backgroundColor = "#ffffff";
-            document.getElementById("btnNewPin").style.background = "#ffffff";
-            document.getElementById("btnNewPin").style.color = "#334155";
-            await fetchNotes();
-        }
-
-        function openEditModal(note) {
-            document.getElementById("editNoteId").value = note.id;
-            document.getElementById("editNoteTitle").value = note.title || "";
-            document.getElementById("editNoteContent").value = note.content || "";
-            editColor = note.color || "#ffffff";
-            editPinned = note.is_pinned === 1;
-
-            document.getElementById("editModalCard").style.backgroundColor = editColor;
-            updateEditPinBtn();
-            document.getElementById("editNoteModal").classList.add("show");
-        }
-
-        function pickEditColor(color) {
-            editColor = color;
-            document.getElementById("editModalCard").style.backgroundColor = color;
-        }
-
-        function toggleEditPin() {
-            editPinned = !editPinned;
-            updateEditPinBtn();
-        }
-
-        function updateEditPinBtn() {
-            const btn = document.getElementById("btnEditPin");
-            btn.style.background = editPinned ? "#4f46e5" : "#ffffff";
-            btn.style.color = editPinned ? "#ffffff" : "#334155";
-        }
-
-        async function updateEditingNote() {
-            const id = document.getElementById("editNoteId").value;
-            await fetch(`/api/notes/${id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    title: document.getElementById("editNoteTitle").value,
-                    content: document.getElementById("editNoteContent").value,
-                    color: editColor,
-                    is_pinned: editPinned
+                    title: packTaskTitle(prio, raw),
+                    due_date: selectedISO,
+                    start_time: document.getElementById("taskTimeInput").value,
+                    lecture_id: document.getElementById("taskLecInput").value
                 })
             });
-            document.getElementById("editNoteModal").classList.remove("show");
-            await fetchNotes();
-        }
 
-        async function quickTogglePin(event, id) {
-            event.stopPropagation();
-            const note = allNotes.find(n => n.id === id);
-            if (!note) return;
-            await fetch(`/api/notes/${id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    title: note.title,
-                    content: note.content,
-                    color: note.color,
-                    is_pinned: !note.is_pinned
-                })
-            });
-            await fetchNotes();
-        }
-
-        async function deleteEditingNote() {
-            const id = document.getElementById("editNoteId").value;
-            await fetch(`/api/notes/${id}`, { method: "DELETE" });
-            document.getElementById("editNoteModal").classList.remove("show");
-            await fetchNotes();
-        }
-
-        document.getElementById("editNoteModal").addEventListener("click", (e) => {
-            if (e.target.id === "editNoteModal") updateEditingNote();
+            titleIn.value = "";
+            document.getElementById("taskTimeInput").value = "";
+            document.getElementById("taskComposer").classList.remove("open");
+            await refreshCalendar();
         });
 
-        fetchNotes();
+        async function toggleTaskDone(id) {
+            await fetch(`/api/tasks/${id}/toggle`, { method: "POST" });
+            await refreshCalendar();
+        }
+
+        async function removeTask(id) {
+            await fetch(`/api/tasks/${id}`, { method: "DELETE" });
+            await refreshCalendar();
+        }
+
+        function shiftMonth(delta) {
+            viewDate.setMonth(viewDate.getMonth() + delta);
+            renderCalendarMatrix();
+        }
+
+        function jumpToday() {
+            viewDate = new Date();
+            selectedISO = todayISO;
+            renderCalendarMatrix();
+            loadTasksForDate(selectedISO);
+        }
+
+        refreshCalendar();
     </script>
 </body>
 </html>

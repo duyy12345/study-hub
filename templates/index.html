@@ -3,326 +3,214 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Thư viện Bài giảng</title>
+    <title>Study Hub — Bài giảng</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
-        .app-shell {
+        .workspace {
             flex: 1;
             display: flex;
-            height: calc(100vh - 56px);
+            height: calc(100vh - 64px);
             overflow: hidden;
-        }
-
-        .library-drawer {
-            width: 315px;
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(10px);
-            border-right: 1px solid #e2e8f0;
-            display: flex;
-            flex-direction: column;
-            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
-            overflow: hidden;
-            flex-shrink: 0;
-        }
-        .library-drawer.collapsed {
-            width: 0;
-            border-right: none;
-            opacity: 0;
-        }
-
-        .drawer-top {
-            padding: 16px 18px 12px;
-            border-bottom: 1px solid #f1f5f9;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .drawer-title-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .drawer-title-row h2 {
-            font-size: 0.98rem;
-            font-weight: 700;
-            letter-spacing: -0.2px;
-            color: #0f172a;
-        }
-
-        .progress-card {
-            background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 100%);
-            border: 1px solid #c7d2fe;
-            border-radius: 12px;
-            padding: 11px 13px;
-        }
-        .progress-meta {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.76rem;
-            font-weight: 600;
-            color: #3730a3;
-            margin-bottom: 6px;
-        }
-        .progress-track {
-            height: 7px;
-            background: rgba(255, 255, 255, 0.85);
-            border-radius: 99px;
-            overflow: hidden;
-        }
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #4f46e5, #06b6d4);
-            border-radius: 99px;
-            transition: width 0.35s ease;
-        }
-
-        .search-input-wrap {
             position: relative;
         }
-        .search-input-wrap input {
-            width: 100%;
-            padding: 8px 12px 8px 32px;
-            border: 1px solid #e2e8f0;
-            border-radius: 9px;
-            font-size: 0.84rem;
-            background: #f8fafc;
-            color: #0f172a;
-            outline: none;
-            transition: all 0.18s ease;
-        }
-        .search-input-wrap input:focus {
-            background: #ffffff;
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08);
-        }
-        .search-icon {
-            position: absolute;
-            left: 10px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 0.82rem;
-            color: #94a3b8;
-            pointer-events: none;
+
+        /* ==================== SIDEBAR BÀI GIẢNG ==================== */
+        .sidebar {
+            width: 336px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            transition: transform var(--transition), width var(--transition);
+            z-index: 30;
         }
 
-        .drawer-scroll {
-            flex: 1;
-            overflow-y: auto;
-            padding: 12px 14px 24px;
+        .sidebar-head {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
         }
 
-        .subject-block {
-            margin-bottom: 18px;
-        }
-        .subject-heading {
+        .sidebar-top-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 4px 6px;
-            margin-bottom: 6px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #4f46e5;
         }
-        .subject-count {
-            background: #eef2ff;
-            color: #4f46e5;
-            padding: 1px 8px;
+
+        .filter-row {
+            display: flex;
+            gap: 8px;
+        }
+        .filter-row .input-field { flex: 1; padding: 8px 12px; font-size: 13px; }
+        .sort-select {
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* Chip lọc theo môn học */
+        .subject-chips {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+        .chip-btn {
+            padding: 5px 12px;
             border-radius: 99px;
-            font-size: 0.7rem;
-        }
-
-        .lec-card {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 12px;
-            border-radius: 10px;
-            border: 1px solid transparent;
-            background: #ffffff;
+            border: 1px solid var(--border-color);
+            background: var(--bg-elevated);
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 500;
             cursor: pointer;
-            margin-bottom: 4px;
-            transition: all 0.16s ease;
+            white-space: nowrap;
+            transition: all var(--transition);
         }
-        .lec-card:hover {
-            background: #f8fafc;
-            border-color: #e2e8f0;
-        }
-        .lec-card.active {
-            background: #eef2ff;
-            border-color: #a5b4fc;
-            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.08);
+        .chip-btn:hover { color: var(--text-heading); border-color: var(--border-strong); }
+        .chip-btn.active {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
         }
 
-        .file-type-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.68rem;
-            font-weight: 700;
-            flex-shrink: 0;
-            letter-spacing: 0.3px;
-        }
-        .type-pdf { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-        .type-pptx { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
-        .type-none { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
-
-        .lec-card-info {
+        /* Danh sách thẻ bài giảng */
+        .lecture-list {
             flex: 1;
-            min-width: 0;
-        }
-        .lec-card-title {
-            font-size: 0.86rem;
-            font-weight: 600;
-            color: #1e293b;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            display: block;
-        }
-        .lec-card.active .lec-card-title {
-            color: #3730a3;
-        }
-        .lec-card.done .lec-card-title {
-            text-decoration: line-through;
-            color: #94a3b8;
-        }
-        .lec-card-sub {
-            font-size: 0.74rem;
-            color: #94a3b8;
-            display: block;
-            margin-top: 2px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            overflow-y: auto;
+            padding: 12px 16px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
 
-        .btn-del-lec {
-            opacity: 0;
-            background: none;
-            border: none;
-            color: #94a3b8;
+        .lec-item {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
             cursor: pointer;
-            padding: 4px;
-            font-size: 0.85rem;
-            border-radius: 6px;
-            transition: all 0.15s;
+            transition: all var(--transition);
+            position: relative;
         }
-        .lec-card:hover .btn-del-lec { opacity: 1; }
-        .btn-del-lec:hover { background: #fee2e2; color: #dc2626; }
+        .lec-item:hover {
+            border-color: var(--primary-border);
+            transform: translateY(-1px);
+        }
+        .lec-item.active {
+            background: var(--primary-soft);
+            border-color: var(--primary);
+        }
 
-        /* Reader Area */
-        .reader-area {
+        .lec-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .lec-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-heading);
+            line-height: 1.4;
+        }
+
+        .status-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 99px;
+            white-space: nowrap;
+        }
+        .status-todo { background: rgba(156, 163, 175, 0.16); color: var(--text-muted); }
+        .status-doing { background: var(--warning-soft); color: var(--warning); }
+        .status-done { background: var(--success-soft); color: var(--success); }
+
+        .lec-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .mini-progress {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+        [data-theme="light"] .mini-progress { background: #e2e8f0; }
+        .mini-progress-bar {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 99px;
+            transition: width var(--transition);
+        }
+        .lec-item.done .mini-progress-bar { background: var(--success); }
+
+        .btn-del-card {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            opacity: 0;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--danger);
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: opacity var(--transition);
+        }
+        .lec-item:hover .btn-del-card { opacity: 1; }
+
+        /* ==================== READER AREA ==================== */
+        .reader-main {
             flex: 1;
             display: flex;
             flex-direction: column;
             min-width: 0;
         }
 
-        .reader-toolbar {
-            height: 54px;
-            background: #ffffff;
-            border-bottom: 1px solid #e2e8f0;
-            padding: 0 20px;
+        .reader-bar {
+            min-height: 56px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            flex-shrink: 0;
+            flex-wrap: wrap;
         }
 
-        .reader-left {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-width: 0;
-        }
-
-        .btn-toggle-drawer {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            background: #ffffff;
-            color: #475569;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.95rem;
-            transition: all 0.15s;
-            flex-shrink: 0;
-        }
-        .btn-toggle-drawer:hover {
-            background: #eef2ff;
-            border-color: #c7d2fe;
-            color: #4f46e5;
-        }
-
-        .breadcrumb-title {
+        .reader-controls {
             display: flex;
             align-items: center;
             gap: 8px;
-            min-width: 0;
-        }
-        .subject-pill-tag {
-            font-size: 0.75rem;
-            font-weight: 600;
-            padding: 3px 10px;
-            border-radius: 99px;
-            background: #eef2ff;
-            color: #4f46e5;
-            border: 1px solid #c7d2fe;
-            white-space: nowrap;
-        }
-        .active-lec-heading {
-            font-size: 0.94rem;
-            font-weight: 600;
-            color: #0f172a;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            flex-wrap: wrap;
         }
 
-        .reader-actions {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-shrink: 0;
-        }
-
-        .segmented-control {
-            display: flex;
-            background: #f1f5f9;
-            padding: 3px;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-        }
-        .seg-btn {
-            padding: 4px 11px;
-            font-size: 0.78rem;
-            font-weight: 500;
-            border: none;
-            background: transparent;
-            color: #64748b;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-        .seg-btn.active {
-            background: #ffffff;
-            color: #4f46e5;
+        .page-indicator {
+            font-size: 13px;
             font-weight: 600;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+            color: var(--text-primary);
+            padding: 0 6px;
         }
 
-        .reader-canvas {
+        .reader-body {
             flex: 1;
             padding: 16px 20px;
             overflow: hidden;
@@ -330,286 +218,189 @@
             flex-direction: column;
         }
 
-        .document-frame {
+        .viewer-box {
             flex: 1;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
             overflow: hidden;
-            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
             position: relative;
+            box-shadow: var(--shadow-card);
         }
 
-        .hero-empty {
+        /* Empty State có sẵn vùng Dropzone gọn gàng */
+        .empty-dropzone-wrap {
             height: 100%;
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
-            text-align: center;
-            padding: 32px;
-        }
-        .hero-icon-circle {
-            width: 60px;
-            height: 60px;
-            border-radius: 18px;
-            background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 100%);
-            border: 1px solid #c7d2fe;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.6rem;
-            margin-bottom: 14px;
-        }
-        .hero-empty h3 {
-            font-size: 1.08rem;
-            font-weight: 700;
-            color: #0f172a;
-            margin-bottom: 6px;
-        }
-        .hero-empty p {
-            font-size: 0.87rem;
-            color: #64748b;
-            max-width: 390px;
-            line-height: 1.6;
-            margin-bottom: 18px;
+            padding: 24px;
         }
 
-        /* Upload Modal */
-        .upload-modal-card {
-            background: #ffffff;
-            border-radius: 16px;
-            width: 480px;
-            max-width: 94vw;
-            padding: 26px;
-            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
-        }
-        .modal-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 18px;
-        }
-        .modal-top h3 { font-size: 1.08rem; font-weight: 700; color: #0f172a; }
-
-        .form-section { margin-bottom: 16px; }
-        .form-label {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: #334155;
-            margin-bottom: 6px;
-        }
-        .link-action {
-            color: #4f46e5;
-            font-weight: 600;
-            cursor: pointer;
-            font-size: 0.8rem;
-        }
-        .link-action:hover { text-decoration: underline; }
-
-        .subject-chip-selector {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .sub-choice {
-            padding: 6px 12px;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            background: #f8fafc;
-            font-size: 0.82rem;
-            font-weight: 500;
-            color: #475569;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-        .sub-choice:hover { border-color: #a5b4fc; color: #4f46e5; }
-        .sub-choice.selected {
-            background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
-            color: #ffffff;
-            border-color: transparent;
-        }
-
-        .dropzone-modern {
-            border: 1.5px dashed #a5b4fc;
-            border-radius: 12px;
-            padding: 26px 16px;
-            text-align: center;
-            background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-        .dropzone-modern:hover, .dropzone-modern.dragover {
-            border-color: #4f46e5;
-            background: #e0e7ff;
-        }
-        .dz-badge {
-            display: inline-block;
-            padding: 4px 11px;
-            background: #4f46e5;
-            border-radius: 99px;
-            font-size: 0.72rem;
-            font-weight: 600;
-            color: #ffffff;
-            margin-bottom: 8px;
-        }
-        .dz-main { font-size: 0.88rem; font-weight: 600; color: #0f172a; }
-        .dz-hint { font-size: 0.78rem; color: #64748b; margin-top: 3px; }
-
-        .selected-file-card {
-            display: none;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 14px;
-            background: #eef2ff;
-            border: 1px solid #c7d2fe;
-            border-radius: 10px;
-        }
-        .sfc-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            min-width: 0;
-        }
-        .sfc-name {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #1e1b4b;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .sfc-size { font-size: 0.75rem; color: #4f46e5; }
-
-        .clean-input {
+        .inline-dropzone {
             width: 100%;
-            padding: 10px 12px;
-            border: 1px solid #e2e8f0;
-            border-radius: 9px;
-            font-size: 0.88rem;
-            outline: none;
-            transition: border-color 0.2s;
+            max-width: 460px;
+            border: 2px dashed var(--primary-border);
+            border-radius: var(--radius-lg);
+            background: var(--bg-elevated);
+            padding: 36px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all var(--transition);
         }
-        .clean-input:focus { border-color: #4f46e5; }
+        .inline-dropzone:hover, .inline-dropzone.dragover {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+        }
+
+        .mobile-drawer-btn { display: none; }
+
+        @media (max-width: 840px) {
+            .mobile-drawer-btn { display: inline-flex; }
+            .sidebar {
+                position: fixed;
+                top: 64px;
+                bottom: 0;
+                left: 0;
+                transform: translateX(-100%);
+                box-shadow: var(--shadow-card);
+            }
+            .sidebar.open { transform: translateX(0); }
+        }
     </style>
 </head>
 <body>
+    {% set user_name = session.get('full_name', 'User') %}
+    {% set sub_map = {} %}
+    {% for s in subjects %}{% set _ = sub_map.update({s.id: s.name}) %}{% endfor %}
+
     <header class="topbar">
-        <div class="top-left">
-            <span class="brand">Study Hub</span>
-            <span class="divider">/</span>
-            <span style="font-size: 0.87rem; color: #64748b;">{{ session.get('full_name', '') }}</span>
-        </div>
+        <a href="/" class="top-left">
+            <div class="brand-logo">S</div>
+            <span class="brand-name">Study <span>Hub</span></span>
+        </a>
 
         <nav class="nav-links">
-            <a href="/" class="active">Bài giảng</a>
-            <a href="/notes">Ghi chú</a>
-            <a href="/calendar">Lịch</a>
-            <a href="/logout" class="logout-link">Thoát</a>
+            <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
+            <a href="/lectures" class="active">📚 <span class="nav-text">Bài giảng</span></a>
+            <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
+            <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
         </nav>
+
+        <div class="top-right">
+            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
+            <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
+                <div class="avatar-circle">{{ user_name[0] | upper }}</div>
+                <span class="avatar-name">{{ user_name }}</span>
+            </button>
+            <div class="avatar-menu" id="avatarMenu">
+                <div class="avatar-menu-header">
+                    <div>{{ user_name }}</div>
+                    <span>Phím tắt: N (Ghi chú), / (Tìm)</span>
+                </div>
+                <a href="/logout">🚪 Đăng xuất</a>
+            </div>
+        </div>
     </header>
 
-    <div class="app-shell">
-        <aside class="library-drawer" id="libraryDrawer">
-            <div class="drawer-top">
-                <div class="drawer-title-row">
-                    <h2>Tài liệu học tập</h2>
-                    <button class="btn-dark btn-xs" onclick="openUploadModal()">+ Tải lên</button>
+    <div class="workspace">
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="lectureSidebar">
+            <div class="sidebar-head">
+                <div class="sidebar-top-row">
+                    <h3>Thư viện bài giảng</h3>
+                    <button class="btn-primary btn-sm" onclick="openUploadModal()">+ Tải lên</button>
                 </div>
 
-                {% set total_lecs = lectures | length %}
-                {% set done_lecs = lectures | selectattr('is_reviewed', 'equalto', 1) | list | length %}
-                {% set pct = ((done_lecs / total_lecs) * 100) | round | int if total_lecs > 0 else 0 %}
-
-                <div class="progress-card">
-                    <div class="progress-meta">
-                        <span>Tiến độ ôn tập</span>
-                        <span id="progressCounter">{{ done_lecs }}/{{ total_lecs }} bài ({{ pct }}%)</span>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-fill" id="progressBarFill" style="width: {{ pct }}%;"></div>
-                    </div>
+                <div class="filter-row">
+                    <input type="text" class="input-field" id="searchInput" data-shortcut-search placeholder="Tìm bài (phím /)..." onkeyup="applyFilters()">
+                    <select class="sort-select" id="sortSelect" onchange="applyFilters()">
+                        <option value="newest">Mới nhất</option>
+                        <option value="name">Tên A-Z</option>
+                    </select>
                 </div>
 
-                <div class="search-input-wrap">
-                    <span class="search-icon">⌕</span>
-                    <input type="text" id="searchLectureInput" placeholder="Tìm tên môn hoặc chương..." onkeyup="filterLectures()">
+                <div class="subject-chips" id="subjectChips">
+                    <button class="chip-btn active" data-sub="all" onclick="selectSubjectFilter('all', this)">Tất cả</button>
+                    {% for sub in subjects %}
+                    <button class="chip-btn" data-sub="{{ sub.id }}" onclick="selectSubjectFilter('{{ sub.id }}', this)">{{ sub.name }}</button>
+                    {% endfor %}
                 </div>
             </div>
 
-            <div class="drawer-scroll" id="drawerList">
-                {% for sub in subjects %}
-                {% set sub_lecs = lectures | selectattr('subject_id', 'equalto', sub.id) | list %}
-                <div class="subject-block" data-sub-name="{{ sub.name | lower }}">
-                    <div class="subject-heading">
-                        <span>{{ sub.name }}</span>
-                        <span class="subject-count">{{ sub_lecs | length }}</span>
+            <div class="lecture-list" id="lectureList">
+                {% for lec in lectures %}
+                {% set s_name = sub_map.get(lec.subject_id, 'Môn học') %}
+                {% set pct = 100 if lec.is_reviewed else 0 %}
+                <div class="lec-item {% if lec.is_reviewed %}done{% endif %}"
+                     id="lec-card-{{ lec.id }}"
+                     data-id="{{ lec.id }}"
+                     data-sub="{{ lec.subject_id }}"
+                     data-sub-name="{{ s_name }}"
+                     data-title="{{ lec.title | lower }}"
+                     data-raw-title="{{ lec.title }}"
+                     data-pages="{{ lec.page_count }}"
+                     onclick="loadLecture({{ lec.id }})">
+
+                    <div class="lec-top">
+                        <span class="lec-title">{{ lec.title }}</span>
+                        <span class="status-badge {{ 'status-done' if lec.is_reviewed else 'status-todo' }}" id="status-badge-{{ lec.id }}">
+                            {{ 'Đã xong' if lec.is_reviewed else 'Chưa học' }}
+                        </span>
                     </div>
 
-                    {% for lec in sub_lecs %}
-                    {% set ext = lec.file_name.rsplit('.', 1)[-1].lower() if lec.file_name else 'none' %}
-                    <div class="lec-card {% if lec.is_reviewed %}done{% endif %}"
-                         id="lec-card-{{ lec.id }}"
-                         data-title="{{ lec.title | lower }}"
-                         data-sub-name="{{ sub.name }}"
-                         onclick="loadLecture({{ lec.id }}, '{{ sub.name }}')">
-
-                        <div class="file-type-icon type-{{ ext }}">
-                            {{ ext | upper if ext != 'none' else 'DOC' }}
-                        </div>
-
-                        <div class="lec-card-info">
-                            <span class="lec-card-title">{{ lec.title }}</span>
-                            <span class="lec-card-sub">{{ lec.file_name or 'Ghi chú văn bản' }}</span>
-                        </div>
-
-                        <button class="btn-del-lec" onclick="deleteLecture(event, {{ lec.id }})" title="Xóa bài giảng">✕</button>
+                    <div class="lec-meta">
+                        <span>{{ s_name }}</span>
+                        <span>{{ lec.page_count }} trang</span>
                     </div>
-                    {% endfor %}
+
+                    <div class="mini-progress">
+                        <div class="mini-progress-bar" id="prog-bar-{{ lec.id }}" style="width: {{ pct }}%;"></div>
+                    </div>
+
+                    <button class="btn-del-card" onclick="deleteLecture(event, {{ lec.id }})" title="Xóa">Xóa</button>
                 </div>
                 {% else %}
-                <div style="text-align: center; padding: 36px 12px; color: #94a3b8; font-size: 0.85rem; line-height: 1.6;">
-                    Thư viện đang trống.<br>Bấm <b>+ Tải lên</b> để thêm slide đầu tiên.
+                <div class="text-sub" style="text-align: center; padding: 24px 8px;">
+                    Chưa có tài liệu nào. Hãy kéo thả file vào khung bên phải để bắt đầu.
                 </div>
                 {% endfor %}
             </div>
         </aside>
 
-        <main class="reader-area">
-            <div class="reader-toolbar">
-                <div class="reader-left">
-                    <button class="btn-toggle-drawer" onclick="toggleDrawer()" title="Thu gọn / Mở rộng danh sách">◧</button>
-                    <div class="breadcrumb-title">
-                        <span class="subject-pill-tag" id="activeSubjectBadge" style="display: none;"></span>
-                        <span class="active-lec-heading" id="currentLectureTitle">Chưa chọn bài giảng</span>
-                    </div>
+        <!-- READER -->
+        <main class="reader-main">
+            <div class="reader-bar">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                    <button class="btn-secondary btn-sm mobile-drawer-btn" onclick="toggleMobileSidebar()">☰ Danh sách</button>
+                    <h3 id="activeTitle" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Chưa chọn bài giảng</h3>
                 </div>
 
-                <div class="reader-actions" id="readerActions" style="display: none;">
-                    <label class="review-check" style="margin-right: 6px;">
-                        <input type="checkbox" id="reviewCheckbox" onchange="toggleCurrentReview()">
-                        <span>Đã ôn xong</span>
-                    </label>
+                <div class="reader-controls" id="readerControls" style="display: none;">
+                    <button class="btn-secondary btn-sm" onclick="changeSlidePage(-1)" title="Trang trước">‹ Trước</button>
+                    <span class="page-indicator" id="pageIndicator">Trang 1/1</span>
+                    <button class="btn-secondary btn-sm" onclick="changeSlidePage(1)" title="Trang sau">Sau ›</button>
 
-                    <div class="segmented-control" id="viewSwitcher" style="display: none;">
-                        <button class="seg-btn active" id="segPdf" onclick="switchSlideView('pdf')">Slide gốc</button>
-                        <button class="seg-btn" id="segText" onclick="switchSlideView('text')">Văn bản</button>
-                    </div>
+                    <button class="btn-secondary btn-sm" onclick="adjustZoom(-10)" title="Thu nhỏ">A-</button>
+                    <button class="btn-secondary btn-sm" onclick="adjustZoom(10)" title="Phóng to">A+</button>
 
-                    <button class="btn-ghost btn-xs" id="btnCopyText" onclick="copySlideText()">Copy Text</button>
-                    <a class="btn-dark btn-xs" id="btnDownloadOriginal" style="text-decoration: none;" href="#">↓ Tải về</a>
+                    <button class="btn-secondary btn-sm" id="btnViewMode" onclick="toggleViewMode()">Văn bản</button>
+                    <button class="btn-secondary btn-sm" onclick="toggleFullscreen()" title="Toàn màn hình">⛶</button>
+                    <a class="btn-secondary btn-sm" id="btnDownload" href="#">↓ Tải về</a>
+
+                    <button class="btn-primary btn-sm" id="btnMarkDone" onclick="toggleCurrentReview()">✓ Đã học</button>
                 </div>
             </div>
 
-            <div class="reader-canvas">
-                <div class="document-frame">
-                    <div class="hero-empty" id="emptySlideHint">
-                        <div class="hero-icon-circle">📑</div>
-                        <h3>Sẵn sàng học tập</h3>
-                        <p>Chọn một bài giảng từ danh sách bên trái để xem trực tiếp slide, trích xuất văn bản hoặc tải file gốc về máy.</p>
-                        <button class="btn-dark" onclick="openUploadModal()">+ Tải lên bài giảng mới</button>
+            <div class="reader-body">
+                <div class="viewer-box" id="viewerContainer">
+                    <div class="empty-dropzone-wrap" id="emptyState">
+                        <div class="inline-dropzone" id="quickDropZone" onclick="openUploadModal()">
+                            <div style="font-size: 32px; margin-bottom: 12px;">📤</div>
+                            <h3 style="margin-bottom: 8px;">Kéo thả slide vào đây hoặc bấm để tải lên</h3>
+                            <p class="text-sub" style="margin-bottom: 16px;">Hỗ trợ định dạng <b>PDF</b> và <b>PPTX</b> (tối đa 50MB)</p>
+                            <span class="btn-primary btn-sm">+ Chọn tài liệu</span>
+                        </div>
                     </div>
 
                     <iframe id="pdfFrame" style="display: none; width: 100%; height: 100%; border: none;"></iframe>
@@ -619,78 +410,307 @@
         </main>
     </div>
 
-    <div class="modal" id="lectureModal">
-        <div class="upload-modal-card">
-            <div class="modal-top">
-                <h3>Tải lên tài liệu bài giảng</h3>
-                <button type="button" class="btn-ghost btn-xs" onclick="toggleModal('lectureModal')">✕</button>
+    <!-- MODAL UPLOAD -->
+    <div class="modal" id="uploadModal">
+        <div class="modal-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3>Tải lên bài giảng</h3>
+                <button class="btn-secondary btn-sm" onclick="closeUploadModal()">✕</button>
             </div>
 
-            <form id="lectureForm" enctype="multipart/form-data">
-                <input type="hidden" name="subject_id" id="selectedSubjectId" value="{{ subjects[0].id if subjects else '' }}">
-
-                <div class="form-section">
-                    <div class="form-label">
-                        <span>1. Chọn môn học</span>
-                        <span class="link-action" id="toggleNewSubLink" onclick="toggleNewSubForm()">+ Tạo môn học mới</span>
+            <form id="lectureForm" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 16px;">
+                <div>
+                    <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
+                        <span>Môn học</span>
+                        <span style="color: var(--primary); cursor: pointer;" onclick="toggleNewSub()">+ Môn mới</span>
                     </div>
-
-                    <div class="subject-chip-selector" id="subjectChipList">
+                    <select name="subject_id" id="modalSubjectSelect" class="input-field">
                         {% for sub in subjects %}
-                        <button type="button"
-                                class="sub-choice {% if loop.first %}selected{% endif %}"
-                                data-id="{{ sub.id }}"
-                                onclick="selectSubjectChip({{ sub.id }}, this)">
-                            {{ sub.name }}
-                        </button>
+                        <option value="{{ sub.id }}">{{ sub.name }}</option>
                         {% endfor %}
-                    </div>
-
-                    <div id="newSubInline" style="display: {{ 'flex' if not subjects else 'none' }}; gap: 8px; margin-top: 8px;">
-                        <input type="text" id="newSubNameInput" class="clean-input" placeholder="Nhập tên môn học (VD: Trí tuệ nhân tạo)...">
-                        <button type="button" class="btn-dark" onclick="createNewSubject()">Thêm</button>
-                    </div>
-                </div>
-
-                <div class="form-section">
-                    <div class="form-label">
-                        <span>2. Đính kèm Slide (.pdf hoặc .pptx)</span>
-                    </div>
-                    <input type="file" name="slide_file" id="slideFileInput" accept=".pdf,.pptx" hidden>
-
-                    <div class="dropzone-modern" id="dropZone" onclick="document.getElementById('slideFileInput').click()">
-                        <span class="dz-badge">PDF • PPTX</span>
-                        <div class="dz-main">Kéo thả tài liệu vào đây hoặc bấm để duyệt file</div>
-                        <div class="dz-hint">Lưu trực tiếp vào cơ sở dữ liệu • Tối đa 50MB</div>
-                    </div>
-
-                    <div class="selected-file-card" id="selectedFileCard">
-                        <div class="sfc-left">
-                            <div class="file-type-icon type-pdf" id="sfcIcon">PDF</div>
-                            <div style="min-width: 0;">
-                                <div class="sfc-name" id="sfcName">file.pdf</div>
-                                <div class="sfc-size" id="sfcSize">0 MB</div>
-                            </div>
-                        </div>
-                        <button type="button" class="btn-ghost btn-xs" onclick="clearSelectedFile()">Đổi file</button>
+                    </select>
+                    <div id="newSubRow" style="display: {{ 'flex' if not subjects else 'none' }}; gap: 8px; margin-top: 8px;">
+                        <input type="text" id="newSubName" class="input-field" placeholder="Tên môn học mới...">
+                        <button type="button" class="btn-primary btn-sm" onclick="createSubjectQuick()">Tạo</button>
                     </div>
                 </div>
 
-                <div class="form-section">
-                    <div class="form-label">
-                        <span>3. Tên bài giảng / Chương</span>
-                    </div>
-                    <input type="text" name="title" id="lectureTitleInput" class="clean-input" required placeholder="VD: Chương 1 — Giới thiệu tổng quan">
+                <div>
+                    <div style="font-size: 13px; font-weight: 600; margin-bottom: 6px;">Tệp bài giảng (PDF, PPTX)</div>
+                    <input type="file" name="slide_file" id="modalFileInput" accept=".pdf,.pptx" class="input-field">
                 </div>
 
-                <div class="modal-actions">
-                    <button type="button" class="btn-ghost" onclick="toggleModal('lectureModal')">Hủy</button>
-                    <button type="submit" class="btn-dark" id="btnUploadLecture">Lưu bài giảng</button>
+                <div>
+                    <div style="font-size: 13px; font-weight: 600; margin-bottom: 6px;">Tên bài giảng</div>
+                    <input type="text" name="title" id="modalTitleInput" class="input-field" required placeholder="VD: Chương 1 - Tổng quan">
+                </div>
+
+                <div class="modal-actions" style="margin-top: 8px;">
+                    <button type="button" class="btn-secondary" onclick="closeUploadModal()">Hủy</button>
+                    <button type="submit" class="btn-primary" id="btnSubmitUpload">Lưu bài giảng</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>
+        let currentLectureId = null;
+        let currentPage = 1;
+        let totalPages = 1;
+        let currentZoom = 100;
+        let hasPdf = false;
+        let viewMode = "pdf";
+        let activeSubFilter = "all";
+
+        function toggleMobileSidebar() {
+            document.getElementById("lectureSidebar").classList.toggle("open");
+        }
+
+        function openUploadModal(preloadedFile = null) {
+            document.getElementById("uploadModal").classList.add("show");
+            if (preloadedFile) {
+                const dt = new DataTransfer();
+                dt.items.add(preloadedFile);
+                const input = document.getElementById("modalFileInput");
+                input.files = dt.files;
+                autoFillTitle(preloadedFile);
+            }
+        }
+
+        function closeUploadModal() {
+            document.getElementById("uploadModal").classList.remove("show");
+        }
+
+        function toggleNewSub() {
+            const row = document.getElementById("newSubRow");
+            row.style.display = row.style.display === "none" ? "flex" : "none";
+        }
+
+        async function createSubjectQuick() {
+            const input = document.getElementById("newSubName");
+            const name = input.value.trim();
+            if (!name) return;
+            const fd = new FormData();
+            fd.append("name", name);
+            const res = await fetch("/api/subjects", { method: "POST", body: fd });
+            if (res.ok) {
+                const sub = await res.json();
+                const sel = document.getElementById("modalSubjectSelect");
+                sel.add(new Option(sub.name, sub.id, true, true));
+                input.value = "";
+                document.getElementById("newSubRow").style.display = "none";
+            }
+        }
+
+        function autoFillTitle(file) {
+            const titleIn = document.getElementById("modalTitleInput");
+            if (!titleIn.value.trim() && file) {
+                titleIn.value = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
+            }
+        }
+
+        document.getElementById("modalFileInput").addEventListener("change", (e) => {
+            if (e.target.files.length) autoFillTitle(e.target.files[0]);
+        });
+
+        // Kéo thả file trực tiếp vào vùng Empty State
+        const qDrop = document.getElementById("quickDropZone");
+        if (qDrop) {
+            ["dragenter", "dragover"].forEach(ev => qDrop.addEventListener(ev, e => {
+                e.preventDefault();
+                qDrop.classList.add("dragover");
+            }));
+            ["dragleave", "drop"].forEach(ev => qDrop.addEventListener(ev, e => {
+                e.preventDefault();
+                qDrop.classList.remove("dragover");
+            }));
+            qDrop.addEventListener("drop", e => {
+                if (e.dataTransfer.files.length) openUploadModal(e.dataTransfer.files[0]);
+            });
+        }
+
+        document.getElementById("lectureForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!document.getElementById("modalSubjectSelect").value) {
+                alert("Vui lòng tạo môn học trước.");
+                return;
+            }
+            const btn = document.getElementById("btnSubmitUpload");
+            btn.textContent = "Đang tải lên...";
+            btn.disabled = true;
+
+            const res = await fetch("/api/lectures", { method: "POST", body: new FormData(e.target) });
+            if (res.ok) {
+                const data = await res.json();
+                window.location.href = `/lectures?lecture=${data.id}`;
+            } else {
+                const err = await res.json();
+                alert(err.error || "Lỗi tải lên");
+                btn.textContent = "Lưu bài giảng";
+                btn.disabled = false;
+            }
+        });
+
+        function selectSubjectFilter(subId, btn) {
+            activeSubFilter = subId;
+            document.querySelectorAll(".chip-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const q = document.getElementById("searchInput").value.toLowerCase().trim();
+            const sortBy = document.getElementById("sortSelect").value;
+            const list = document.getElementById("lectureList");
+            const items = Array.from(list.querySelectorAll(".lec-item"));
+
+            items.sort((a, b) => {
+                if (sortBy === "name") {
+                    return a.dataset.rawTitle.localeCompare(b.dataset.rawTitle, "vi");
+                }
+                return parseInt(b.dataset.id) - parseInt(a.dataset.id);
+            });
+
+            items.forEach(item => {
+                const matchSub = activeSubFilter === "all" || item.dataset.sub === activeSubFilter;
+                const matchText = item.dataset.title.includes(q) || item.dataset.subName.toLowerCase().includes(q);
+                item.style.display = (matchSub && matchText) ? "block" : "none";
+                list.appendChild(item);
+            });
+        }
+
+        async function loadLecture(id) {
+            currentLectureId = id;
+            document.getElementById("lectureSidebar").classList.remove("open");
+
+            document.querySelectorAll(".lec-item").forEach(el => el.classList.remove("active"));
+            const card = document.getElementById(`lec-card-${id}`);
+            if (card) {
+                card.classList.add("active");
+                totalPages = parseInt(card.dataset.pages) || 1;
+            }
+
+            const res = await fetch(`/api/lectures/${id}`);
+            if (!res.ok) return;
+            const data = await res.json();
+
+            currentPage = 1;
+            currentZoom = 100;
+            document.getElementById("activeTitle").textContent = data.title;
+            document.getElementById("emptyState").style.display = "none";
+            document.getElementById("readerControls").style.display = "flex";
+
+            updateReviewButtonUI(data.is_reviewed === 1);
+            if (!data.is_reviewed && card) {
+                const badge = document.getElementById(`status-badge-${id}`);
+                badge.textContent = "Đang học";
+                badge.className = "status-badge status-doing";
+                document.getElementById(`prog-bar-${id}`).style.width = "35%";
+            }
+
+            const textBox = document.getElementById("extractedTextBox");
+            textBox.textContent = data.extracted_text || "Không có văn bản trích xuất.";
+            textBox.style.fontSize = "15px";
+
+            const btnDl = document.getElementById("btnDownload");
+            if (data.file_name) {
+                btnDl.style.display = "inline-flex";
+                btnDl.href = `/lectures/${id}/file?download=1`;
+            } else {
+                btnDl.style.display = "none";
+            }
+
+            hasPdf = data.mime_type === "application/pdf";
+            viewMode = hasPdf ? "pdf" : "text";
+            document.getElementById("btnViewMode").style.display = hasPdf ? "inline-flex" : "none";
+            renderViewerFrame();
+        }
+
+        function renderViewerFrame() {
+            const pdfFrame = document.getElementById("pdfFrame");
+            const textBox = document.getElementById("extractedTextBox");
+            const btnMode = document.getElementById("btnViewMode");
+            document.getElementById("pageIndicator").textContent = `Trang ${currentPage}/${totalPages}`;
+
+            if (hasPdf && viewMode === "pdf") {
+                pdfFrame.style.display = "block";
+                textBox.style.display = "none";
+                pdfFrame.src = `/lectures/${currentLectureId}/file#page=${currentPage}&zoom=${currentZoom}`;
+                btnMode.textContent = "Văn bản";
+            } else {
+                pdfFrame.style.display = "none";
+                textBox.style.display = "block";
+                textBox.style.fontSize = `${Math.round(15 * (currentZoom / 100))}px`;
+                btnMode.textContent = "Slide PDF";
+            }
+        }
+
+        function changeSlidePage(delta) {
+            const next = currentPage + delta;
+            if (next >= 1 && next <= totalPages) {
+                currentPage = next;
+                renderViewerFrame();
+            }
+        }
+
+        function adjustZoom(delta) {
+            currentZoom = Math.min(200, Math.max(60, currentZoom + delta));
+            renderViewerFrame();
+        }
+
+        function toggleViewMode() {
+            if (!hasPdf) return;
+            viewMode = viewMode === "pdf" ? "text" : "pdf";
+            renderViewerFrame();
+        }
+
+        function toggleFullscreen() {
+            const el = document.getElementById("viewerContainer");
+            if (!document.fullscreenElement) {
+                el.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function updateReviewButtonUI(isDone) {
+            const btn = document.getElementById("btnMarkDone");
+            btn.textContent = isDone ? "✓ Đã học xong" : "Đánh dấu đã học";
+            btn.style.background = isDone ? "var(--success)" : "var(--primary)";
+        }
+
+        async function toggleCurrentReview() {
+            if (!currentLectureId) return;
+            const res = await fetch(`/api/lectures/${currentLectureId}/toggle-review`, { method: "POST" });
+            if (res.ok) {
+                const data = await res.json();
+                const isDone = data.is_reviewed === 1;
+                updateReviewButtonUI(isDone);
+
+                const card = document.getElementById(`lec-card-${currentLectureId}`);
+                const badge = document.getElementById(`status-badge-${currentLectureId}`);
+                const bar = document.getElementById(`prog-bar-${currentLectureId}`);
+                if (card) card.classList.toggle("done", isDone);
+                if (badge) {
+                    badge.textContent = isDone ? "Đã xong" : "Đang học";
+                    badge.className = `status-badge ${isDone ? "status-done" : "status-doing"}`;
+                }
+                if (bar) bar.style.width = isDone ? "100%" : "35%";
+            }
+        }
+
+        async function deleteLecture(e, id) {
+            e.stopPropagation();
+            if (!confirm("Xóa bài giảng này?")) return;
+            const res = await fetch(`/api/lectures/${id}`, { method: "DELETE" });
+            if (res.ok) {
+                if (currentLectureId === id) window.location.href = "/lectures";
+                else document.getElementById(`lec-card-${id}`).remove();
+            }
+        }
+
+        const initLec = new URLSearchParams(window.location.search).get("lecture");
+        if (initLec) loadLecture(parseInt(initLec));
+    </script>
 </body>
 </html>
