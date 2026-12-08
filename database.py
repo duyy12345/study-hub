@@ -37,7 +37,8 @@ def init_db():
     """)
 
     # Safely add telegram_chat_id if users table already existed
-try:
+# Safely add reminder_email if users table already existed
+    try:
         cursor.execute("ALTER TABLE users ADD COLUMN reminder_email VARCHAR(150) NULL;")
     except Exception:
         pass
