@@ -572,7 +572,7 @@ def ai_slide_tutor():
 
     try:
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
         )
         return jsonify({"answer": response.text, "lecture_title": lec["title"]})
@@ -711,7 +711,7 @@ def generate_flashcards_ai():
     )
 
     try:
-        response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
         raw = response.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
         items = json.loads(raw)
         today_str = vn_now().strftime("%Y-%m-%d")
