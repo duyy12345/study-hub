@@ -3,47 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Ghi chú</title>
+    <title>Study Hub — Ghi chú & Thư mục</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
         body { overflow-y: auto; height: auto; min-height: 100vh; }
 
         .notes-wrap {
-            max-width: 1080px;
+            max-width: 1120px;
             width: 100%;
-            margin: 24px auto 64px;
+            margin: 24px auto 72px;
             padding: 0 24px;
         }
 
-        /* Thanh tìm kiếm & Form tạo thu gọn kiểu Google Keep */
-        .top-controls {
-            max-width: 580px;
-            margin: 0 auto 32px;
+        /* Thanh công cụ trên cùng: Tìm kiếm + Nút tạo thư mục */
+        .drive-topbar {
             display: flex;
-            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
             gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .search-holder {
+            flex: 1;
+            min-width: 240px;
+            max-width: 480px;
+        }
+
+        /* Breadcrumb giống Google Drive */
+        .breadcrumb-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-heading);
+            margin-bottom: 20px;
+            padding: 10px 14px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+        }
+
+        .crumb-link {
+            color: var(--primary);
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .crumb-link:hover { text-decoration: underline; }
+
+        /* Lưới thư mục kiểu Google Drive */
+        .folders-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .folder-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+        .folder-card:hover {
+            border-color: var(--primary);
+            background: var(--bg-elevated);
+            transform: translateY(-1px);
+        }
+
+        .folder-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .folder-icon {
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+        .folder-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-heading);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .folder-count {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Khung soạn ghi chú mở rộng chiều ngang (840px) & tự giãn chiều cao */
+        .editor-wrapper {
+            max-width: 840px;
+            margin: 0 auto 32px;
         }
 
         .keep-box {
             background: var(--bg-card);
             border: 1px solid var(--border-strong);
             border-radius: var(--radius-md);
-            padding: 12px 16px;
+            padding: 14px 20px;
             box-shadow: var(--shadow-card);
             transition: all var(--transition);
         }
 
         .keep-collapsed-trigger {
             color: var(--text-muted);
-            font-size: 14px;
+            font-size: 15px;
             cursor: text;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
 
-        .keep-expanded { display: none; flex-direction: column; gap: 10px; }
+        .keep-expanded { display: none; flex-direction: column; gap: 14px; }
         .keep-box.expanded .keep-collapsed-trigger { display: none; }
         .keep-box.expanded .keep-expanded { display: flex; }
 
@@ -53,25 +137,55 @@
             background: transparent;
             color: inherit;
             outline: none;
-            font-size: 14px;
+            font-size: 15px;
+            line-height: 1.65;
         }
-        .clean-title { font-size: 16px; font-weight: 600; }
+        .clean-title {
+            font-size: 18px;
+            font-weight: 700;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.16);
+        }
+
+        .auto-textarea {
+            min-height: 200px;
+            resize: vertical;
+            overflow-y: hidden;
+        }
+
+        .meta-inputs-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .folder-select {
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-strong);
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+        }
 
         .keep-toolbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
-            gap: 8px;
-            padding-top: 8px;
+            gap: 10px;
+            padding-top: 12px;
             border-top: 1px solid rgba(128, 128, 128, 0.2);
         }
 
-        /* Chấm màu đậm nét, dễ phân biệt */
+        /* Chấm màu đậm nét */
         .palette { display: flex; gap: 8px; align-items: center; }
         .swatch {
-            width: 22px;
-            height: 22px;
+            width: 24px;
+            height: 24px;
             border-radius: 50%;
             border: 2px solid rgba(255, 255, 255, 0.25);
             cursor: pointer;
@@ -92,7 +206,7 @@
             margin: 16px 0 12px;
         }
 
-        /* Lưới Masonry 3 cột chuẩn */
+        /* Lưới Masonry 3 cột cho thẻ ghi chú */
         .masonry {
             column-count: 3;
             column-gap: 16px;
@@ -115,19 +229,25 @@
             box-shadow: var(--shadow-card);
         }
 
+        .note-badges {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+
         .note-tag {
             display: inline-block;
             font-size: 11px;
             font-weight: 600;
             padding: 2px 8px;
             border-radius: 6px;
-            background: rgba(99, 102, 241, 0.18);
+            background: rgba(99, 102, 241, 0.2);
             color: inherit;
-            margin-bottom: 8px;
         }
 
-        .note-item h3 { margin-bottom: 6px; color: inherit; }
-        .note-body { font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+        .note-item h3 { margin-bottom: 8px; color: inherit; }
+        .note-body { font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 
         .check-line {
             display: flex;
@@ -153,13 +273,21 @@
         .mini-act {
             padding: 4px 8px;
             border-radius: 6px;
-            border: 1px solid rgba(128, 128, 128, 0.3);
-            background: rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            background: rgba(0, 0, 0, 0.2);
             color: inherit;
             font-size: 12px;
             cursor: pointer;
         }
         .mini-act:hover { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+
+        /* Modal sửa ghi chú cũng mở rộng 840px */
+        .modal-editor-box {
+            width: 840px;
+            max-width: 96vw;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
     </style>
 </head>
 <body>
@@ -170,15 +298,15 @@
             <span class="brand-name">Study <span>Hub</span></span>
         </a>
 
-<nav class="nav-links">
-    <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
-    <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
-    <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
-    <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
-    <a href="/pomodoro">⏱️ <span class="nav-text">Tập trung</span></a>
-    <a href="/flashcards">🃏 <span class="nav-text">Flashcard</span></a>
-    <a href="/reminders">🤖 <span class="nav-text">Telegram</span></a>
-</nav>
+        <nav class="nav-links">
+            <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
+            <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
+            <a href="/notes" class="active">📝 <span class="nav-text">Ghi chú</span></a>
+            <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
+            <a href="/pomodoro">⏱️ <span class="nav-text">Tập trung</span></a>
+            <a href="/flashcards">🃏 <span class="nav-text">Flashcard</span></a>
+            <a href="/reminders">📧 <span class="nav-text">Nhắc lịch</span></a>
+        </nav>
 
         <div class="top-right">
             <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
@@ -197,20 +325,43 @@
     </header>
 
     <main class="notes-wrap">
-        <div class="top-controls">
-            <input type="text" class="input-field" id="searchNotes" data-shortcut-search placeholder="Tìm kiếm ghi chú hoặc #tag (phím /)..." onkeyup="renderNotes()">
+        <!-- THANH TÌM KIẾM & TẠO THƯ MỤC -->
+        <div class="drive-topbar">
+            <div class="search-holder">
+                <input type="text" class="input-field" id="searchNotes" data-shortcut-search placeholder="Tìm kiếm ghi chú, thư mục hoặc #tag (phím /)..." onkeyup="renderNotes()">
+            </div>
+            <button class="btn-primary" onclick="openNewFolderModal()">📁 + Thư mục mới</button>
+        </div>
 
-            <!-- Ô tạo thu gọn kiểu Google Keep -->
+        <!-- BREADCRUMB GIỐNG GOOGLE DRIVE -->
+        <div class="breadcrumb-bar" id="breadcrumbBar">
+            <span>📁 Tất cả thư mục & ghi chú</span>
+        </div>
+
+        <!-- DANH SÁCH THƯ MỤC (HIỂN THỊ KHI Ở MÀN HÌNH GỐC) -->
+        <div id="foldersSection">
+            <div class="section-heading">Thư mục của bạn</div>
+            <div class="folders-grid" id="foldersGrid"></div>
+        </div>
+
+        <!-- KHUNG TẠO GHI CHÚ MỞ RỘNG -->
+        <div class="editor-wrapper">
             <div class="keep-box" id="keepCreateBox">
                 <div class="keep-collapsed-trigger" onclick="expandCreateBox()">
-                    <span>Tạo ghi chú mới… (hỗ trợ checklist - [ ])</span>
+                    <span id="createTriggerLabel">✏️ Tạo ghi chú mới… (hỗ trợ checklist - [ ])</span>
                     <span style="font-size: 12px;">Phím N</span>
                 </div>
 
                 <div class="keep-expanded">
-                    <input type="text" id="newTitle" class="clean-field clean-title" placeholder="Tiêu đề">
-                    <textarea id="newNoteContent" rows="3" class="clean-field" style="resize: vertical;" placeholder="Nội dung... (Gõ '- [ ] Việc cần làm' để tạo checklist)"></textarea>
-                    <input type="text" id="newTag" class="clean-field" style="font-size: 12px;" placeholder="Nhãn phân loại (VD: Ôn thi, Công thức)...">
+                    <input type="text" id="newTitle" class="clean-field clean-title" placeholder="Tiêu đề ghi chú...">
+                    <textarea id="newNoteContent" class="clean-field auto-textarea" oninput="autoResizeTextarea(this)" placeholder="Viết nội dung ghi chú tại đây...&#10;(Mẹo: Gõ '- [ ] Việc cần làm' để tạo danh sách đánh dấu)"></textarea>
+
+                    <div class="meta-inputs-row">
+                        <select id="newFolderSelect" class="folder-select" title="Chọn thư mục lưu">
+                            <option value="">📂 Không thuộc thư mục nào</option>
+                        </select>
+                        <input type="text" id="newTag" class="clean-field" style="flex: 1; min-width: 180px; font-size: 13px;" placeholder="Nhãn phân loại (VD: Ôn thi, Công thức)...">
+                    </div>
 
                     <div class="keep-toolbar">
                         <div class="palette" id="newPalette">
@@ -225,32 +376,52 @@
                         <div style="display: flex; gap: 8px;">
                             <button type="button" class="btn-secondary btn-sm" id="btnPinNew" onclick="togglePinNew()">📌 Ghim</button>
                             <button type="button" class="btn-secondary btn-sm" onclick="collapseCreateBox()">Đóng</button>
-                            <button type="button" class="btn-primary btn-sm" onclick="createNote()">Lưu</button>
+                            <button type="button" class="btn-primary btn-sm" onclick="createNote()">Lưu ghi chú</button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
+        <!-- KHU VỰC HIỂN THỊ THẺ GHI CHÚ -->
         <div id="pinnedWrap" style="display: none;">
             <div class="section-heading">Đã ghim</div>
             <div class="masonry" id="pinnedGrid"></div>
         </div>
 
         <div>
-            <div class="section-heading" id="otherHeading" style="display: none;">Ghi chú khác</div>
+            <div class="section-heading" id="otherHeading">Ghi chú</div>
             <div class="masonry" id="otherGrid"></div>
         </div>
     </main>
 
+    <!-- MODAL TẠO THƯ MỤC MỚI -->
+    <div class="modal" id="folderModal">
+        <div class="modal-box">
+            <h3 style="margin-bottom: 12px;">📁 Tạo thư mục mới</h3>
+            <p class="text-sub" style="margin-bottom: 16px;">Nhóm các ghi chú theo từng môn học hoặc dự án giống Google Drive.</p>
+            <input type="text" id="folderNameInput" class="input-field" placeholder="Tên thư mục (VD: Giải tích 1, AI Learning)..." onkeydown="if(event.key==='Enter') confirmCreateFolder()">
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+                <button type="button" class="btn-secondary" onclick="closeNewFolderModal()">Hủy</button>
+                <button type="button" class="btn-primary" onclick="confirmCreateFolder()">Tạo thư mục</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL SỬA GHI CHÚ -->
     <div class="modal" id="editModal">
-        <div class="modal-box" id="editBox">
+        <div class="modal-box modal-editor-box" id="editBox">
             <input type="hidden" id="editId">
-            <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; flex-direction: column; gap: 14px;">
                 <input type="text" id="editTitle" class="clean-field clean-title" placeholder="Tiêu đề">
-                <textarea id="editContent" rows="6" class="clean-field" style="resize: vertical;" placeholder="Nội dung..."></textarea>
-                <input type="text" id="editTag" class="clean-field" style="font-size: 12px;" placeholder="Nhãn phân loại...">
+                <textarea id="editContent" class="clean-field auto-textarea" oninput="autoResizeTextarea(this)" placeholder="Nội dung..."></textarea>
+
+                <div class="meta-inputs-row">
+                    <select id="editFolderSelect" class="folder-select">
+                        <option value="">📂 Không thuộc thư mục nào</option>
+                    </select>
+                    <input type="text" id="editTag" class="clean-field" style="flex: 1; min-width: 180px; font-size: 13px;" placeholder="Nhãn phân loại...">
+                </div>
 
                 <div class="keep-toolbar">
                     <div class="palette" id="editPalette">
@@ -264,7 +435,7 @@
                     <div style="display: flex; gap: 8px;">
                         <button type="button" class="btn-secondary btn-sm" style="color: var(--danger);" onclick="deleteCurrentNote()">Xóa</button>
                         <button type="button" class="btn-secondary btn-sm" id="btnPinEdit" onclick="togglePinEdit()">📌 Ghim</button>
-                        <button type="button" class="btn-primary btn-sm" onclick="saveEditNote()">Xong</button>
+                        <button type="button" class="btn-primary btn-sm" onclick="saveEditNote()">Lưu & Đóng</button>
                     </div>
                 </div>
             </div>
@@ -273,13 +444,23 @@
 
     <script>
         let notesData = [];
+        let currentFolder = ""; // "" nghĩa là đang ở thư mục gốc (Root)
+        let customFolders = JSON.parse(localStorage.getItem("studyhub-folders") || "[]");
         let newColor = "default";
         let newPinned = false;
         let editColor = "default";
         let editPinned = false;
 
+        function autoResizeTextarea(el) {
+            el.style.height = "auto";
+            el.style.height = Math.max(200, el.scrollHeight) + "px";
+        }
+
         function expandCreateBox() {
             document.getElementById("keepCreateBox").classList.add("expanded");
+            const ta = document.getElementById("newNoteContent");
+            autoResizeTextarea(ta);
+            document.getElementById("newTitle").focus();
         }
 
         function collapseCreateBox() {
@@ -310,18 +491,91 @@
             btn.style.color = newPinned ? "#ffffff" : "var(--text-primary)";
         }
 
-        // Mã hóa & giải mã Tag + Nội dung để tương thích 100% với bảng keep_notes hiện tại
-        function packContent(tag, body) {
-            return tag ? `[TAG:${tag}]\n${body}` : body;
+        // Mã hóa & giải mã [FOLDER:...] và [TAG:...] trong content để không phải sửa bảng database
+        function packContent(folder, tag, body) {
+            let prefix = "";
+            if (folder) prefix += `[FOLDER:${folder}]\n`;
+            if (tag) prefix += `[TAG:${tag}]\n`;
+            return prefix + body;
         }
 
         function unpackContent(raw) {
-            const match = (raw || "").match(/^\[TAG:(.*?)\]\n?([\s\S]*)$/);
-            if (match) return { tag: match[1], body: match[2] };
-            return { tag: "", body: raw || "" };
+            let text = raw || "";
+            let folder = "";
+            let tag = "";
+
+            const fMatch = text.match(/^\[FOLDER:(.*?)\]\n?/);
+            if (fMatch) {
+                folder = fMatch[1];
+                text = text.slice(fMatch[0].length);
+            }
+
+            const tMatch = text.match(/^\[TAG:(.*?)\]\n?/);
+            if (tMatch) {
+                tag = tMatch[1];
+                text = text.slice(tMatch[0].length);
+            }
+
+            return { folder, tag, body: text };
         }
 
-        // Render Markdown nhẹ + Checklist (- [ ] / - [x])
+        function getAllFolderNames() {
+            const set = new Set(customFolders);
+            notesData.forEach(n => {
+                const { folder } = unpackContent(n.content);
+                if (folder) set.add(folder);
+            });
+            return Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
+        }
+
+        function syncFolderDropdowns() {
+            const folders = getAllFolderNames();
+            const newSel = document.getElementById("newFolderSelect");
+            const editSel = document.getElementById("editFolderSelect");
+
+            const optionsHtml = `<option value="">📂 Không thuộc thư mục nào</option>` +
+                folders.map(f => `<option value="${escapeHtml(f)}">📁 ${escapeHtml(f)}</option>`).join("");
+
+            newSel.innerHTML = optionsHtml;
+            editSel.innerHTML = optionsHtml;
+            newSel.value = currentFolder;
+        }
+
+        function openNewFolderModal() {
+            document.getElementById("folderModal").classList.add("show");
+            const inp = document.getElementById("folderNameInput");
+            inp.value = "";
+            setTimeout(() => inp.focus(), 50);
+        }
+
+        function closeNewFolderModal() {
+            document.getElementById("folderModal").classList.remove("show");
+        }
+
+        function confirmCreateFolder() {
+            const name = document.getElementById("folderNameInput").value.trim();
+            if (!name) return;
+            if (!customFolders.includes(name)) {
+                customFolders.push(name);
+                localStorage.setItem("studyhub-folders", JSON.stringify(customFolders));
+            }
+            closeNewFolderModal();
+            openFolder(name);
+        }
+
+        function openFolder(folderName) {
+            currentFolder = folderName;
+            syncFolderDropdowns();
+            renderNotes();
+        }
+
+        function deleteEmptyFolder(e, folderName) {
+            e.stopPropagation();
+            customFolders = customFolders.filter(f => f !== folderName);
+            localStorage.setItem("studyhub-folders", JSON.stringify(customFolders));
+            renderNotes();
+        }
+
         function formatRichNote(text, noteId) {
             const lines = text.split("\n");
             return lines.map((line, idx) => {
@@ -343,17 +597,59 @@
         }
 
         function escapeHtml(s) {
-            return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         }
 
         async function loadNotes() {
             const res = await fetch("/api/notes");
             notesData = await res.json();
+            syncFolderDropdowns();
             renderNotes();
         }
 
         function renderNotes() {
             const q = document.getElementById("searchNotes").value.toLowerCase().trim();
+            const breadcrumb = document.getElementById("breadcrumbBar");
+            const foldersSection = document.getElementById("foldersSection");
+            const foldersGrid = document.getElementById("foldersGrid");
+            const triggerLabel = document.getElementById("createTriggerLabel");
+
+            // Cập nhật Breadcrumb & ẩn/hiện danh sách thư mục
+            if (currentFolder) {
+                breadcrumb.innerHTML = `
+                    <span class="crumb-link" onclick="openFolder('')">📁 Tất cả thư mục</span>
+                    <span style="color: var(--text-muted);">/</span>
+                    <span>📂 ${escapeHtml(currentFolder)}</span>
+                `;
+                foldersSection.style.display = "none";
+                triggerLabel.textContent = `✏️ Tạo ghi chú mới trong thư mục "${currentFolder}"…`;
+            } else {
+                breadcrumb.innerHTML = `<span>📁 Tất cả thư mục & ghi chú</span>`;
+                foldersSection.style.display = "block";
+                triggerLabel.textContent = `✏️ Tạo ghi chú mới… (hỗ trợ checklist - [ ])`;
+
+                const allFolders = getAllFolderNames();
+                if (allFolders.length === 0) {
+                    foldersGrid.innerHTML = `<div class="text-sub" style="grid-column: 1 / -1;">Chưa có thư mục nào. Bấm <b>+ Thư mục mới</b> ở góc trên bên phải để sắp xếp ghi chú theo môn học.</div>`;
+                } else {
+                    foldersGrid.innerHTML = allFolders.map(fname => {
+                        const count = notesData.filter(n => unpackContent(n.content).folder === fname).length;
+                        return `
+                            <div class="folder-card" onclick="openFolder('${escapeHtml(fname)}')">
+                                <div class="folder-left">
+                                    <span class="folder-icon">📁</span>
+                                    <div style="min-width: 0;">
+                                        <div class="folder-name">${escapeHtml(fname)}</div>
+                                        <div class="folder-count">${count} ghi chú</div>
+                                    </div>
+                                </div>
+                                ${count === 0 ? `<button class="mini-act" onclick="deleteEmptyFolder(event, '${escapeHtml(fname)}')" title="Xóa thư mục trống">✕</button>` : ""}
+                            </div>
+                        `;
+                    }).join("");
+                }
+            }
+
             const pinnedGrid = document.getElementById("pinnedGrid");
             const otherGrid = document.getElementById("otherGrid");
             pinnedGrid.innerHTML = "";
@@ -362,9 +658,18 @@
             let pCount = 0, oCount = 0;
 
             notesData.forEach(note => {
-                const { tag, body } = unpackContent(note.content);
-                if (q && !(note.title || "").toLowerCase().includes(q) && !body.toLowerCase().includes(q) && !tag.toLowerCase().includes(q)) {
-                    return;
+                const { folder, tag, body } = unpackContent(note.content);
+
+                // Khi không tìm kiếm: lọc đúng theo thư mục hiện tại (hoặc các ghi chú ngoài thư mục khi ở Root)
+                if (!q) {
+                    if (currentFolder && folder !== currentFolder) return;
+                    if (!currentFolder && folder !== "") return;
+                } else {
+                    const match = (note.title || "").toLowerCase().includes(q) ||
+                                  body.toLowerCase().includes(q) ||
+                                  tag.toLowerCase().includes(q) ||
+                                  folder.toLowerCase().includes(q);
+                    if (!match) return;
                 }
 
                 const card = document.createElement("div");
@@ -373,7 +678,10 @@
                 card.onclick = () => openEdit(note);
 
                 card.innerHTML = `
-                    ${tag ? `<span class="note-tag">#${escapeHtml(tag)}</span>` : ""}
+                    <div class="note-badges">
+                        ${(q && folder) ? `<span class="note-tag">📁 ${escapeHtml(folder)}</span>` : ""}
+                        ${tag ? `<span class="note-tag">#${escapeHtml(tag)}</span>` : ""}
+                    </div>
                     ${note.title ? `<h3>${escapeHtml(note.title)}</h3>` : ""}
                     <div class="note-body">${formatRichNote(body, note.id)}</div>
                     <div class="note-hover-bar">
@@ -392,14 +700,16 @@
             });
 
             document.getElementById("pinnedWrap").style.display = pCount > 0 ? "block" : "none";
-            document.getElementById("otherHeading").style.display = (pCount > 0 && oCount > 0) ? "block" : "none";
+            document.getElementById("otherHeading").textContent = currentFolder
+                ? `Ghi chú trong "${currentFolder}" (${oCount})`
+                : `Ghi chú ngoài thư mục (${oCount})`;
         }
 
         async function toggleChecklistLine(e, noteId, lineIdx, checkIt) {
             e.stopPropagation();
             const note = notesData.find(n => n.id === noteId);
             if (!note) return;
-            const { tag, body } = unpackContent(note.content);
+            const { folder, tag, body } = unpackContent(note.content);
             const lines = body.split("\n");
             if (lines[lineIdx]) {
                 lines[lineIdx] = checkIt
@@ -411,7 +721,7 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title: note.title,
-                    content: packContent(tag, lines.join("\n")),
+                    content: packContent(folder, tag, lines.join("\n")),
                     color: note.color,
                     is_pinned: note.is_pinned === 1
                 })
@@ -423,6 +733,7 @@
             const title = document.getElementById("newTitle").value.trim();
             const body = document.getElementById("newNoteContent").value.trim();
             const tag = document.getElementById("newTag").value.trim();
+            const folder = document.getElementById("newFolderSelect").value;
             if (!title && !body) return;
 
             await fetch("/api/notes", {
@@ -430,7 +741,7 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title,
-                    content: packContent(tag, body),
+                    content: packContent(folder, tag, body),
                     color: newColor,
                     is_pinned: newPinned
                 })
@@ -447,15 +758,18 @@
         }
 
         function openEdit(note) {
-            const { tag, body } = unpackContent(note.content);
+            const { folder, tag, body } = unpackContent(note.content);
             document.getElementById("editId").value = note.id;
             document.getElementById("editTitle").value = note.title || "";
-            document.getElementById("editContent").value = body;
+            const editTa = document.getElementById("editContent");
+            editTa.value = body;
             document.getElementById("editTag").value = tag;
+            document.getElementById("editFolderSelect").value = folder;
             editColor = note.color || "default";
             editPinned = note.is_pinned === 1;
             applyCardSurface(document.getElementById("editBox"), editColor);
             document.getElementById("editModal").classList.add("show");
+            setTimeout(() => autoResizeTextarea(editTa), 20);
         }
 
         function selectEditColor(c) {
@@ -475,13 +789,14 @@
             const title = document.getElementById("editTitle").value.trim();
             const body = document.getElementById("editContent").value.trim();
             const tag = document.getElementById("editTag").value.trim();
+            const folder = document.getElementById("editFolderSelect").value;
 
             await fetch(`/api/notes/${id}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title,
-                    content: packContent(tag, body),
+                    content: packContent(folder, tag, body),
                     color: editColor,
                     is_pinned: editPinned
                 })
@@ -526,7 +841,6 @@
 
         if (new URLSearchParams(window.location.search).get("new") === "1") {
             expandCreateBox();
-            document.getElementById("newNoteContent").focus();
         }
 
         loadNotes();
