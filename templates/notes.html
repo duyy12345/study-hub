@@ -16,7 +16,6 @@
             padding: 0 24px;
         }
 
-        /* Thanh công cụ trên cùng: Tìm kiếm + Nút tạo thư mục */
         .drive-topbar {
             display: flex;
             align-items: center;
@@ -32,7 +31,6 @@
             max-width: 480px;
         }
 
-        /* Breadcrumb giống Google Drive */
         .breadcrumb-bar {
             display: flex;
             align-items: center;
@@ -54,7 +52,6 @@
         }
         .crumb-link:hover { text-decoration: underline; }
 
-        /* Lưới thư mục kiểu Google Drive */
         .folders-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -86,10 +83,7 @@
             gap: 12px;
             min-width: 0;
         }
-        .folder-icon {
-            font-size: 22px;
-            flex-shrink: 0;
-        }
+        .folder-icon { font-size: 22px; flex-shrink: 0; }
         .folder-name {
             font-size: 14px;
             font-weight: 600;
@@ -98,12 +92,9 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .folder-count {
-            font-size: 12px;
-            color: var(--text-muted);
-        }
+        .folder-count { font-size: 12px; color: var(--text-muted); }
 
-        /* Khung soạn ghi chú mở rộng chiều ngang (840px) & tự giãn chiều cao */
+        /* Khung soạn thảo rộng 840px */
         .editor-wrapper {
             max-width: 840px;
             margin: 0 auto 32px;
@@ -125,6 +116,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 12px;
         }
 
         .keep-expanded { display: none; flex-direction: column; gap: 14px; }
@@ -148,10 +140,50 @@
         }
 
         .auto-textarea {
-            min-height: 200px;
+            min-height: 180px;
             resize: vertical;
             overflow-y: hidden;
         }
+
+        /* Khu vực xem trước ảnh đính kèm trong trình soạn thảo */
+        .editor-images-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+        }
+
+        .editor-img-item {
+            position: relative;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            aspect-ratio: 16 / 10;
+            background: rgba(0, 0, 0, 0.25);
+        }
+        .editor-img-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .btn-remove-img {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(15, 23, 42, 0.85);
+            color: #f87171;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-remove-img:hover { background: var(--danger); color: #ffffff; }
 
         .meta-inputs-row {
             display: flex;
@@ -181,7 +213,6 @@
             border-top: 1px solid rgba(128, 128, 128, 0.2);
         }
 
-        /* Chấm màu đậm nét */
         .palette { display: flex; gap: 8px; align-items: center; }
         .swatch {
             width: 24px;
@@ -206,7 +237,7 @@
             margin: 16px 0 12px;
         }
 
-        /* Lưới Masonry 3 cột cho thẻ ghi chú */
+        /* Lưới Masonry 3 cột */
         .masonry {
             column-count: 3;
             column-gap: 16px;
@@ -227,6 +258,22 @@
         .note-item:hover {
             transform: translateY(-2px);
             box-shadow: var(--shadow-card);
+        }
+
+        /* Ảnh hiển thị trên thẻ ghi chú */
+        .card-images-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .card-note-img {
+            width: 100%;
+            max-height: 220px;
+            object-fit: cover;
+            border-radius: var(--radius-sm);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            display: block;
         }
 
         .note-badges {
@@ -281,12 +328,19 @@
         }
         .mini-act:hover { background: var(--primary); color: #ffffff; border-color: var(--primary); }
 
-        /* Modal sửa ghi chú cũng mở rộng 840px */
         .modal-editor-box {
             width: 840px;
             max-width: 96vw;
             max-height: 90vh;
             overflow-y: auto;
+        }
+
+        /* Lightbox phóng to ảnh khi bấm vào */
+        .lightbox-img {
+            max-width: 92vw;
+            max-height: 88vh;
+            border-radius: var(--radius-md);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
         }
     </style>
 </head>
@@ -325,7 +379,6 @@
     </header>
 
     <main class="notes-wrap">
-        <!-- THANH TÌM KIẾM & TẠO THƯ MỤC -->
         <div class="drive-topbar">
             <div class="search-holder">
                 <input type="text" class="input-field" id="searchNotes" data-shortcut-search placeholder="Tìm kiếm ghi chú, thư mục hoặc #tag (phím /)..." onkeyup="renderNotes()">
@@ -333,28 +386,30 @@
             <button class="btn-primary" onclick="openNewFolderModal()">📁 + Thư mục mới</button>
         </div>
 
-        <!-- BREADCRUMB GIỐNG GOOGLE DRIVE -->
         <div class="breadcrumb-bar" id="breadcrumbBar">
             <span>📁 Tất cả thư mục & ghi chú</span>
         </div>
 
-        <!-- DANH SÁCH THƯ MỤC (HIỂN THỊ KHI Ở MÀN HÌNH GỐC) -->
         <div id="foldersSection">
             <div class="section-heading">Thư mục của bạn</div>
             <div class="folders-grid" id="foldersGrid"></div>
         </div>
 
-        <!-- KHUNG TẠO GHI CHÚ MỞ RỘNG -->
+        <!-- KHUNG TẠO GHI CHÚ MỞ RỘNG + HỖ TRỢ ẢNH -->
         <div class="editor-wrapper">
             <div class="keep-box" id="keepCreateBox">
                 <div class="keep-collapsed-trigger" onclick="expandCreateBox()">
-                    <span id="createTriggerLabel">✏️ Tạo ghi chú mới… (hỗ trợ checklist - [ ])</span>
-                    <span style="font-size: 12px;">Phím N</span>
+                    <span id="createTriggerLabel">✏️ Tạo ghi chú mới… (hỗ trợ dán ảnh Ctrl+V & checklist - [ ])</span>
+                    <button type="button" class="btn-secondary btn-sm" onclick="event.stopPropagation(); expandCreateBox(); document.getElementById('newImgFileInput').click();">🖼️ Thêm ảnh</button>
                 </div>
 
                 <div class="keep-expanded">
                     <input type="text" id="newTitle" class="clean-field clean-title" placeholder="Tiêu đề ghi chú...">
-                    <textarea id="newNoteContent" class="clean-field auto-textarea" oninput="autoResizeTextarea(this)" placeholder="Viết nội dung ghi chú tại đây...&#10;(Mẹo: Gõ '- [ ] Việc cần làm' để tạo danh sách đánh dấu)"></textarea>
+
+                    <!-- Lưới xem trước ảnh vừa chọn / dán -->
+                    <div class="editor-images-grid" id="newImagesPreview"></div>
+
+                    <textarea id="newNoteContent" class="clean-field auto-textarea" oninput="autoResizeTextarea(this)" onpaste="handlePasteImage(event, 'new')" placeholder="Viết nội dung ghi chú tại đây...&#10;(Mẹo: Bấm Ctrl+V để dán trực tiếp ảnh chụp màn hình, hoặc gõ '- [ ] Việc cần làm' để tạo checklist)"></textarea>
 
                     <div class="meta-inputs-row">
                         <select id="newFolderSelect" class="folder-select" title="Chọn thư mục lưu">
@@ -364,26 +419,30 @@
                     </div>
 
                     <div class="keep-toolbar">
-                        <div class="palette" id="newPalette">
-                            <span class="swatch active" data-color="default" style="background: #1e293b;" onclick="selectNewColor('default', this)" title="Mặc định"></span>
-                            <span class="swatch" data-color="#312e81" style="background: #312e81;" onclick="selectNewColor('#312e81', this)" title="Indigo đậm"></span>
-                            <span class="swatch" data-color="#064e3b" style="background: #064e3b;" onclick="selectNewColor('#064e3b', this)" title="Xanh ngọc"></span>
-                            <span class="swatch" data-color="#78350f" style="background: #78350f;" onclick="selectNewColor('#78350f', this)" title="Hổ phách"></span>
-                            <span class="swatch" data-color="#701a75" style="background: #701a75;" onclick="selectNewColor('#701a75', this)" title="Tím mận"></span>
-                            <span class="swatch" data-color="#7f1d1d" style="background: #7f1d1d;" onclick="selectNewColor('#7f1d1d', this)" title="Đỏ rượu"></span>
+                        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                            <div class="palette" id="newPalette">
+                                <span class="swatch active" data-color="default" style="background: #1e293b;" onclick="selectNewColor('default', this)" title="Mặc định"></span>
+                                <span class="swatch" data-color="#312e81" style="background: #312e81;" onclick="selectNewColor('#312e81', this)" title="Indigo đậm"></span>
+                                <span class="swatch" data-color="#064e3b" style="background: #064e3b;" onclick="selectNewColor('#064e3b', this)" title="Xanh ngọc"></span>
+                                <span class="swatch" data-color="#78350f" style="background: #78350f;" onclick="selectNewColor('#78350f', this)" title="Hổ phách"></span>
+                                <span class="swatch" data-color="#701a75" style="background: #701a75;" onclick="selectNewColor('#701a75', this)" title="Tím mận"></span>
+                                <span class="swatch" data-color="#7f1d1d" style="background: #7f1d1d;" onclick="selectNewColor('#7f1d1d', this)" title="Đỏ rượu"></span>
+                            </div>
+
+                            <input type="file" id="newImgFileInput" accept="image/*" multiple style="display: none;" onchange="handleFileSelect(event, 'new')">
+                            <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('newImgFileInput').click()">🖼️ Chèn ảnh</button>
                         </div>
 
                         <div style="display: flex; gap: 8px;">
                             <button type="button" class="btn-secondary btn-sm" id="btnPinNew" onclick="togglePinNew()">📌 Ghim</button>
                             <button type="button" class="btn-secondary btn-sm" onclick="collapseCreateBox()">Đóng</button>
-                            <button type="button" class="btn-primary btn-sm" onclick="createNote()">Lưu ghi chú</button>
+                            <button type="button" class="btn-primary btn-sm" id="btnSaveNewNote" onclick="createNote()">Lưu ghi chú</button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- KHU VỰC HIỂN THỊ THẺ GHI CHÚ -->
         <div id="pinnedWrap" style="display: none;">
             <div class="section-heading">Đã ghim</div>
             <div class="masonry" id="pinnedGrid"></div>
@@ -408,13 +467,16 @@
         </div>
     </div>
 
-    <!-- MODAL SỬA GHI CHÚ -->
+    <!-- MODAL SỬA GHI CHÚ + QUẢN LÝ ẢNH -->
     <div class="modal" id="editModal">
         <div class="modal-box modal-editor-box" id="editBox">
             <input type="hidden" id="editId">
             <div style="display: flex; flex-direction: column; gap: 14px;">
                 <input type="text" id="editTitle" class="clean-field clean-title" placeholder="Tiêu đề">
-                <textarea id="editContent" class="clean-field auto-textarea" oninput="autoResizeTextarea(this)" placeholder="Nội dung..."></textarea>
+
+                <div class="editor-images-grid" id="editImagesPreview"></div>
+
+                <textarea id="editContent" class="clean-field auto-textarea" oninput="autoResizeTextarea(this)" onpaste="handlePasteImage(event, 'edit')" placeholder="Nội dung... (Ctrl+V để dán thêm ảnh)"></textarea>
 
                 <div class="meta-inputs-row">
                     <select id="editFolderSelect" class="folder-select">
@@ -424,14 +486,20 @@
                 </div>
 
                 <div class="keep-toolbar">
-                    <div class="palette" id="editPalette">
-                        <span class="swatch" data-color="default" style="background: #1e293b;" onclick="selectEditColor('default')"></span>
-                        <span class="swatch" data-color="#312e81" style="background: #312e81;" onclick="selectEditColor('#312e81')"></span>
-                        <span class="swatch" data-color="#064e3b" style="background: #064e3b;" onclick="selectEditColor('#064e3b')"></span>
-                        <span class="swatch" data-color="#78350f" style="background: #78350f;" onclick="selectEditColor('#78350f')"></span>
-                        <span class="swatch" data-color="#701a75" style="background: #701a75;" onclick="selectEditColor('#701a75')"></span>
-                        <span class="swatch" data-color="#7f1d1d" style="background: #7f1d1d;" onclick="selectEditColor('#7f1d1d')"></span>
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <div class="palette" id="editPalette">
+                            <span class="swatch" data-color="default" style="background: #1e293b;" onclick="selectEditColor('default')"></span>
+                            <span class="swatch" data-color="#312e81" style="background: #312e81;" onclick="selectEditColor('#312e81')"></span>
+                            <span class="swatch" data-color="#064e3b" style="background: #064e3b;" onclick="selectEditColor('#064e3b')"></span>
+                            <span class="swatch" data-color="#78350f" style="background: #78350f;" onclick="selectEditColor('#78350f')"></span>
+                            <span class="swatch" data-color="#701a75" style="background: #701a75;" onclick="selectEditColor('#701a75')"></span>
+                            <span class="swatch" data-color="#7f1d1d" style="background: #7f1d1d;" onclick="selectEditColor('#7f1d1d')"></span>
+                        </div>
+
+                        <input type="file" id="editImgFileInput" accept="image/*" multiple style="display: none;" onchange="handleFileSelect(event, 'edit')">
+                        <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('editImgFileInput').click()">🖼️ Thêm ảnh</button>
                     </div>
+
                     <div style="display: flex; gap: 8px;">
                         <button type="button" class="btn-secondary btn-sm" style="color: var(--danger);" onclick="deleteCurrentNote()">Xóa</button>
                         <button type="button" class="btn-secondary btn-sm" id="btnPinEdit" onclick="togglePinEdit()">📌 Ghim</button>
@@ -442,24 +510,30 @@
         </div>
     </div>
 
+    <!-- LIGHTBOX PHÓNG TO ẢNH -->
+    <div class="modal" id="lightboxModal" onclick="this.classList.remove('show')">
+        <img id="lightboxImg" class="lightbox-img" src="" alt="Preview">
+    </div>
+
     <script>
         let notesData = [];
-        let currentFolder = ""; // "" nghĩa là đang ở thư mục gốc (Root)
+        let currentFolder = "";
         let customFolders = JSON.parse(localStorage.getItem("studyhub-folders") || "[]");
         let newColor = "default";
         let newPinned = false;
+        let newImages = [];
         let editColor = "default";
         let editPinned = false;
+        let editImages = [];
 
         function autoResizeTextarea(el) {
             el.style.height = "auto";
-            el.style.height = Math.max(200, el.scrollHeight) + "px";
+            el.style.height = Math.max(180, el.scrollHeight) + "px";
         }
 
         function expandCreateBox() {
             document.getElementById("keepCreateBox").classList.add("expanded");
-            const ta = document.getElementById("newNoteContent");
-            autoResizeTextarea(ta);
+            autoResizeTextarea(document.getElementById("newNoteContent"));
             document.getElementById("newTitle").focus();
         }
 
@@ -491,11 +565,97 @@
             btn.style.color = newPinned ? "#ffffff" : "var(--text-primary)";
         }
 
-        // Mã hóa & giải mã [FOLDER:...] và [TAG:...] trong content để không phải sửa bảng database
-        function packContent(folder, tag, body) {
+        // ==================== XỬ LÝ NÉN & ĐÍNH KÈM ẢNH ====================
+        function compressImageFile(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxW = 900;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxW) {
+                            h = Math.round((h * maxW) / w);
+                            w = maxW;
+                        }
+                        const canvas = document.createElement("canvas");
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext("2d");
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL("image/jpeg", 0.78));
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function addImagesFromFiles(fileList, target) {
+            for (const file of fileList) {
+                if (!file.type.startsWith("image/")) continue;
+                const dataUrl = await compressImageFile(file);
+                if (target === "new") newImages.push(dataUrl);
+                else editImages.push(dataUrl);
+            }
+            renderEditorImages(target);
+        }
+
+        function handleFileSelect(e, target) {
+            if (e.target.files.length) {
+                addImagesFromFiles(e.target.files, target);
+                e.target.value = "";
+            }
+        }
+
+        function handlePasteImage(e, target) {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            const files = [];
+            for (const item of items) {
+                if (item.type.indexOf("image") !== -1) {
+                    files.push(item.getAsFile());
+                }
+            }
+            if (files.length > 0) {
+                e.preventDefault();
+                addImagesFromFiles(files, target);
+            }
+        }
+
+        function removeEditorImage(target, idx) {
+            if (target === "new") newImages.splice(idx, 1);
+            else editImages.splice(idx, 1);
+            renderEditorImages(target);
+        }
+
+        function renderEditorImages(target) {
+            const arr = target === "new" ? newImages : editImages;
+            const box = document.getElementById(target === "new" ? "newImagesPreview" : "editImagesPreview");
+            box.innerHTML = arr.map((src, idx) => `
+                <div class="editor-img-item">
+                    <img src="${src}" onclick="openLightbox(event, '${src}')">
+                    <button type="button" class="btn-remove-img" onclick="removeEditorImage('${target}', ${idx})" title="Gỡ ảnh">✕</button>
+                </div>
+            `).join("");
+        }
+
+        function openLightbox(e, src) {
+            e.stopPropagation();
+            document.getElementById("lightboxImg").src = src;
+            document.getElementById("lightboxModal").classList.add("show");
+        }
+
+        // ==================== ĐÓNG GÓI DỮ LIỆU [FOLDER], [TAG], [IMG] ====================
+        function packContent(folder, tag, images, body) {
             let prefix = "";
             if (folder) prefix += `[FOLDER:${folder}]\n`;
             if (tag) prefix += `[TAG:${tag}]\n`;
+            if (images && images.length) {
+                images.forEach(img => {
+                    prefix += `[IMG:${img}]\n`;
+                });
+            }
             return prefix + body;
         }
 
@@ -503,6 +663,7 @@
             let text = raw || "";
             let folder = "";
             let tag = "";
+            let images = [];
 
             const fMatch = text.match(/^\[FOLDER:(.*?)\]\n?/);
             if (fMatch) {
@@ -516,9 +677,24 @@
                 text = text.slice(tMatch[0].length);
             }
 
-            return { folder, tag, body: text };
+            while (text.startsWith("[IMG:")) {
+                const endIdx = text.indexOf("]\n");
+                const endIdxAlt = text.indexOf("]");
+                if (endIdx !== -1) {
+                    images.push(text.slice(5, endIdx));
+                    text = text.slice(endIdx + 2);
+                } else if (endIdxAlt !== -1) {
+                    images.push(text.slice(5, endIdxAlt));
+                    text = text.slice(endIdxAlt + 1);
+                } else {
+                    break;
+                }
+            }
+
+            return { folder, tag, images, body: text };
         }
 
+        // ==================== QUẢN LÝ THƯ MỤC ====================
         function getAllFolderNames() {
             const set = new Set(customFolders);
             notesData.forEach(n => {
@@ -614,7 +790,6 @@
             const foldersGrid = document.getElementById("foldersGrid");
             const triggerLabel = document.getElementById("createTriggerLabel");
 
-            // Cập nhật Breadcrumb & ẩn/hiện danh sách thư mục
             if (currentFolder) {
                 breadcrumb.innerHTML = `
                     <span class="crumb-link" onclick="openFolder('')">📁 Tất cả thư mục</span>
@@ -626,7 +801,7 @@
             } else {
                 breadcrumb.innerHTML = `<span>📁 Tất cả thư mục & ghi chú</span>`;
                 foldersSection.style.display = "block";
-                triggerLabel.textContent = `✏️ Tạo ghi chú mới… (hỗ trợ checklist - [ ])`;
+                triggerLabel.textContent = `✏️ Tạo ghi chú mới… (hỗ trợ dán ảnh Ctrl+V & checklist - [ ])`;
 
                 const allFolders = getAllFolderNames();
                 if (allFolders.length === 0) {
@@ -658,9 +833,8 @@
             let pCount = 0, oCount = 0;
 
             notesData.forEach(note => {
-                const { folder, tag, body } = unpackContent(note.content);
+                const { folder, tag, images, body } = unpackContent(note.content);
 
-                // Khi không tìm kiếm: lọc đúng theo thư mục hiện tại (hoặc các ghi chú ngoài thư mục khi ở Root)
                 if (!q) {
                     if (currentFolder && folder !== currentFolder) return;
                     if (!currentFolder && folder !== "") return;
@@ -677,7 +851,14 @@
                 applyCardSurface(card, note.color);
                 card.onclick = () => openEdit(note);
 
+                const imgsHtml = images.length ? `
+                    <div class="card-images-wrap">
+                        ${images.map(src => `<img src="${src}" class="card-note-img" onclick="openLightbox(event, '${src}')">`).join("")}
+                    </div>
+                ` : "";
+
                 card.innerHTML = `
+                    ${imgsHtml}
                     <div class="note-badges">
                         ${(q && folder) ? `<span class="note-tag">📁 ${escapeHtml(folder)}</span>` : ""}
                         ${tag ? `<span class="note-tag">#${escapeHtml(tag)}</span>` : ""}
@@ -709,7 +890,7 @@
             e.stopPropagation();
             const note = notesData.find(n => n.id === noteId);
             if (!note) return;
-            const { folder, tag, body } = unpackContent(note.content);
+            const { folder, tag, images, body } = unpackContent(note.content);
             const lines = body.split("\n");
             if (lines[lineIdx]) {
                 lines[lineIdx] = checkIt
@@ -721,7 +902,7 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title: note.title,
-                    content: packContent(folder, tag, lines.join("\n")),
+                    content: packContent(folder, tag, images, lines.join("\n")),
                     color: note.color,
                     is_pinned: note.is_pinned === 1
                 })
@@ -734,14 +915,18 @@
             const body = document.getElementById("newNoteContent").value.trim();
             const tag = document.getElementById("newTag").value.trim();
             const folder = document.getElementById("newFolderSelect").value;
-            if (!title && !body) return;
+            if (!title && !body && !newImages.length) return;
+
+            const btn = document.getElementById("btnSaveNewNote");
+            btn.textContent = "Đang lưu...";
+            btn.disabled = true;
 
             await fetch("/api/notes", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title,
-                    content: packContent(folder, tag, body),
+                    content: packContent(folder, tag, newImages, body),
                     color: newColor,
                     is_pinned: newPinned
                 })
@@ -750,21 +935,27 @@
             document.getElementById("newTitle").value = "";
             document.getElementById("newNoteContent").value = "";
             document.getElementById("newTag").value = "";
+            newImages = [];
+            renderEditorImages("new");
             newColor = "default";
             newPinned = false;
+            btn.textContent = "Lưu ghi chú";
+            btn.disabled = false;
             applyCardSurface(document.getElementById("keepCreateBox"), "default");
             collapseCreateBox();
             await loadNotes();
         }
 
         function openEdit(note) {
-            const { folder, tag, body } = unpackContent(note.content);
+            const { folder, tag, images, body } = unpackContent(note.content);
             document.getElementById("editId").value = note.id;
             document.getElementById("editTitle").value = note.title || "";
             const editTa = document.getElementById("editContent");
             editTa.value = body;
             document.getElementById("editTag").value = tag;
             document.getElementById("editFolderSelect").value = folder;
+            editImages = [...images];
+            renderEditorImages("edit");
             editColor = note.color || "default";
             editPinned = note.is_pinned === 1;
             applyCardSurface(document.getElementById("editBox"), editColor);
@@ -796,7 +987,7 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title,
-                    content: packContent(folder, tag, body),
+                    content: packContent(folder, tag, editImages, body),
                     color: editColor,
                     is_pinned: editPinned
                 })
