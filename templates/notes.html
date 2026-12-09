@@ -910,7 +910,7 @@
             await loadNotes();
         }
 
-        async function createNote() {
+async function createNote() {
             const title = document.getElementById("newTitle").value.trim();
             const body = document.getElementById("newNoteContent").value.trim();
             const tag = document.getElementById("newTag").value.trim();
@@ -921,29 +921,40 @@
             btn.textContent = "Đang lưu...";
             btn.disabled = true;
 
-            await fetch("/api/notes", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    title,
-                    content: packContent(folder, tag, newImages, body),
-                    color: newColor,
-                    is_pinned: newPinned
-                })
-            });
+            try {
+                const res = await fetch("/api/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        title,
+                        content: packContent(folder, tag, newImages, body),
+                        color: newColor,
+                        is_pinned: newPinned
+                    })
+                });
 
-            document.getElementById("newTitle").value = "";
-            document.getElementById("newNoteContent").value = "";
-            document.getElementById("newTag").value = "";
-            newImages = [];
-            renderEditorImages("new");
-            newColor = "default";
-            newPinned = false;
-            btn.textContent = "Lưu ghi chú";
-            btn.disabled = false;
-            applyCardSurface(document.getElementById("keepCreateBox"), "default");
-            collapseCreateBox();
-            await loadNotes();
+                if (!res.ok) {
+                    const errText = await res.text();
+                    alert("Không thể lưu ghi chú (Lỗi " + res.status + "): " + errText.slice(0, 150));
+                    return;
+                }
+
+                document.getElementById("newTitle").value = "";
+                document.getElementById("newNoteContent").value = "";
+                document.getElementById("newTag").value = "";
+                newImages = [];
+                renderEditorImages("new");
+                newColor = "default";
+                newPinned = false;
+                applyCardSurface(document.getElementById("keepCreateBox"), "default");
+                collapseCreateBox();
+                await loadNotes();
+            } catch (err) {
+                alert("Lỗi kết nối tới server: " + err.message);
+            } finally {
+                btn.textContent = "Lưu ghi chú";
+                btn.disabled = false;
+            }
         }
 
         function openEdit(note) {
