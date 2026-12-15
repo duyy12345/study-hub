@@ -1,23 +1,54 @@
-// Khởi tạo giao diện Dark / Light từ localStorage
+// Default to the crisp Light Sage theme unless the user explicitly chose dark
 (function initTheme() {
-    const saved = localStorage.getItem("studyhub-theme") || "dark";
+    const saved = localStorage.getItem("studyhub-theme") || "light";
     document.documentElement.setAttribute("data-theme", saved);
 })();
 
-function toggleTheme() {
-    const current = document.documentElement.getAttribute("data-theme") || "dark";
-    const next = current === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("studyhub-theme", next);
-    updateThemeIcon();
+function toggleTheme(event) {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    const next = current === "light" ? "dark" : "light";
+
+    // Smooth circular reveal transition (like the video) if supported by the browser
+    if (document.startViewTransition && event) {
+        const x = event.clientX;
+        const y = event.clientY;
+        const endRadius = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+        );
+        const transition = document.startViewTransition(() => {
+            document.documentElement.setAttribute("data-theme", next);
+            localStorage.setItem("studyhub-theme", next);
+            updateThemeIcon();
+        });
+        transition.ready.then(() => {
+            document.documentElement.animate(
+                {
+                    clipPath: [
+                        `circle(0px at ${x}px ${y}px)`,
+                        `circle(${endRadius}px at ${x}px ${y}px)`
+                    ]
+                },
+                {
+                    duration: 450,
+                    easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                    pseudoElement: "::view-transition-new(root)"
+                }
+            );
+        });
+    } else {
+        document.documentElement.setAttribute("data-theme", next);
+        localStorage.setItem("studyhub-theme", next);
+        updateThemeIcon();
+    }
 }
 
 function updateThemeIcon() {
     const btn = document.getElementById("themeToggleBtn");
     if (!btn) return;
-    const isDark = (document.documentElement.getAttribute("data-theme") || "dark") === "dark";
-    btn.textContent = isDark ? "☀️" : "🌙";
-    btn.title = isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối";
+    const isLight = (document.documentElement.getAttribute("data-theme") || "light") === "light";
+    btn.textContent = isLight ? "🌙" : "☀️";
+    btn.title = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
 }
 
 function toggleAvatarMenu(e) {
@@ -31,7 +62,7 @@ document.addEventListener("click", () => {
     if (menu) menu.classList.remove("show");
 });
 
-// Phím tắt toàn cục: '/' để tìm kiếm, 'N' để tạo ghi chú nhanh
+// Global shortcuts: '/' to focus search, 'N' to create a new note
 document.addEventListener("keydown", (e) => {
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) {
@@ -56,4 +87,14 @@ document.addEventListener("keydown", (e) => {
     }
 });
 
-document.addEventListener("DOMContentLoaded", updateThemeIcon);
+// Apply smooth staggered entrance animation to cards on page load
+document.addEventListener("DOMContentLoaded", () => {
+    updateThemeIcon();
+    const cards = document.querySelectorAll(
+        ".stat-card, .guide-card, .card, .panel-card, .lec-item, .folder-card, .note-item, .mini-fc"
+    );
+    cards.forEach((card, idx) => {
+        card.style.opacity = "0";
+        card.style.animation = `cardPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(idx * 45, 450)}ms forwards`;
+    });
+});
