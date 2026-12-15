@@ -176,38 +176,40 @@
     </style>
 </head>
 <body>
-    {% set user_name = session.get('full_name', 'User') %}
-    <header class="topbar">
-        <a href="/" class="top-left">
-            <div class="brand-logo">S</div>
-            <span class="brand-name">Study <span>Hub</span></span>
-        </a>
+{% set user_name = session.get('full_name', 'User') %}
+<aside class="icon-rail">
+    <a href="/" class="rail-brand" title="Study Hub">S</a>
+    <nav class="rail-nav">
+        <div class="rail-indicator" id="railIndicator"></div>
+        <a href="/" class="rail-btn">🏠<span class="rail-tooltip">Tổng quan</span></a>
+        <a href="/lectures" class="rail-btn active">📚<span class="rail-tooltip">Bài giảng</span></a>
+        <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
+        <a href="/calendar" class="rail-btn">📅<span class="rail-tooltip">Lịch học</span></a>
+        <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
+        <a href="/flashcards" class="rail-btn">🃏<span class="rail-tooltip">Flashcard</span></a>
+        <a href="/reminders" class="rail-btn">📧<span class="rail-tooltip">Nhắc lịch</span></a>
+    </nav>
+</aside>
 
-<nav class="nav-links">
-    <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
-    <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
-    <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
-    <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
-    <a href="/pomodoro">⏱️ <span class="nav-text">Tập trung</span></a>
-    <a href="/flashcards">🃏 <span class="nav-text">Flashcard</span></a>
-    <a href="/reminders">🤖 <span class="nav-text">Telegram</span></a>
-</nav>
-
-        <div class="top-right">
-            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme(event)">☀️</button>
-            <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
-                <div class="avatar-circle">{{ user_name[0] | upper }}</div>
-                <span class="avatar-name">{{ user_name }}</span>
+<div class="app-shell">
+    <header class="floating-header">
+        <div class="page-title-group">
+            <h1>Thư viện Bài giảng</h1>
+        </div>
+        <div class="header-actions">
+            <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)" title="Đổi giao diện">🌙</button>
+            <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
+                {{ user_name[0] | upper }}
             </button>
             <div class="avatar-menu" id="avatarMenu">
-                <div class="avatar-menu-header">
-                    <div>{{ user_name }}</div>
-                    <span>Phím tắt: N (Ghi chú), / (Tìm)</span>
+                <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
+                    <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
                 </div>
                 <a href="/logout">🚪 Đăng xuất</a>
             </div>
         </div>
     </header>
+    <!-- Giữ nguyên nội dung chính của từng trang ở đây -->
 
     <main class="cal-wrap">
         <!-- LỊCH THÁNG GỌN -->

@@ -3,265 +3,456 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Trang chủ & Hướng dẫn</title>
+    <title>Study Hub — Dashboard Phân Tích Học Tập</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
-        body { overflow-y: auto; height: auto; min-height: 100vh; }
-
-        .container {
-            max-width: 1080px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 40px 24px 72px;
+        /* Hàng 4 thẻ KPI trên cùng */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 22px;
         }
+        @media (max-width: 1024px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
 
-        .hero {
-            text-align: center;
-            max-width: 680px;
-            margin: 0 auto 48px;
-        }
-
-        .badge-pill {
-            display: inline-flex;
+        .kpi-top {
+            display: flex;
+            justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            padding: 6px 16px;
-            border-radius: 99px;
-            background: var(--primary-soft);
-            border: 1px solid var(--primary-border);
-            color: var(--primary);
+            margin-bottom: 14px;
+        }
+        .kpi-label {
             font-size: 13px;
             font-weight: 600;
-            margin-bottom: 16px;
+            color: var(--text-muted);
         }
-
-        .hero h1 { font-size: 28px; margin-bottom: 12px; line-height: 1.25; }
-        .hero h1 span { color: var(--primary); }
-        .hero p { font-size: 15px; color: var(--text-muted); margin-bottom: 24px; }
-
-        .hero-actions {
+        .kpi-icon-pill {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: var(--primary-soft);
+            color: var(--primary-dark);
             display: flex;
+            align-items: center;
             justify-content: center;
-            gap: 12px;
-            flex-wrap: wrap;
+            font-size: 16px;
+        }
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.8px;
+            margin-bottom: 6px;
+        }
+        .kpi-trend {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--primary-dark);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
         }
 
-        .stats-grid {
+        /* Lưới giữa: Biểu đồ cột 7 ngày (trái) + Vòng cung tiến độ SVG (phải) */
+        .charts-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
-            margin-bottom: 40px;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 18px;
+            margin-bottom: 22px;
         }
-        @media (max-width: 720px) { .stats-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 920px) { .charts-grid { grid-template-columns: 1fr; } }
 
-        .stat-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 20px 24px;
+        .bar-chart-stage {
+            height: 220px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 14px;
+            padding-top: 28px;
+            border-bottom: 1px solid var(--border-hairline);
+        }
+
+        .bar-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            justify-content: flex-end;
+            position: relative;
+        }
+
+        .bar-pillar {
+            width: 100%;
+            max-width: 38px;
+            border-radius: 10px 10px 4px 4px;
+            background: var(--bg-subtle);
+            height: 0%;
+            transition: height 0.9s var(--spring), background 0.25s ease, transform 0.25s var(--spring);
+            cursor: pointer;
+            position: relative;
+        }
+        .bar-pillar.has-data {
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.22);
+        }
+        .bar-pillar:hover {
+            transform: scaleY(1.04);
+            filter: brightness(1.06);
+        }
+
+        .bar-tooltip {
+            position: absolute;
+            top: -30px;
+            background: var(--text-heading);
+            color: var(--bg-card);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            opacity: 0;
+            transform: translateY(4px);
+            transition: all 0.2s var(--spring);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .bar-pillar:hover .bar-tooltip {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .bar-day {
+            margin-top: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        /* Biểu đồ vòng cung SVG */
+        .donut-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            margin: 12px 0;
+        }
+        .donut-center-text {
+            position: absolute;
+            text-align: center;
+        }
+        .donut-center-text strong {
+            display: block;
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+        .donut-center-text span {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Hàng dưới: Lịch hôm nay & Lối tắt nhanh */
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 18px;
+        }
+        @media (max-width: 920px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+        .mini-task-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            box-shadow: var(--shadow-card);
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: var(--bg-canvas);
+            margin-bottom: 8px;
+            transition: transform 0.25s var(--spring);
         }
-        .stat-card .num { font-size: 24px; font-weight: 700; color: var(--text-heading); margin-top: 4px; }
+        .mini-task-row:hover { transform: translateX(4px); }
 
-        .guide-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
-            padding: 28px;
-            margin-bottom: 24px;
-            display: grid;
-            grid-template-columns: 1.2fr 0.8fr;
-            gap: 24px;
-            align-items: center;
-            box-shadow: var(--shadow-card);
-            transition: border-color var(--transition);
-        }
-        .guide-card:hover { border-color: var(--primary-border); }
-        @media (max-width: 800px) { .guide-card { grid-template-columns: 1fr; } }
-
-        .icon-square {
-            width: 44px;
-            height: 44px;
-            border-radius: var(--radius-md);
-            background: var(--primary-soft);
-            color: var(--primary);
+        .quick-tile {
             display: flex;
             align-items: center;
-            justify-content: center;
-            font-size: 20px;
-            margin-bottom: 16px;
-        }
-
-        .guide-list {
-            list-style: none;
-            margin: 16px 0 24px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .guide-list li {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            font-size: 14px;
-            color: var(--text-primary);
-        }
-        .tick {
-            color: var(--primary);
-            font-weight: 700;
-        }
-
-        .preview-box {
-            background: var(--bg-elevated);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            min-height: 180px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 24px;
-            text-align: center;
-        }
-        .kbd-hint {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 6px;
-            background: var(--bg-card);
-            border: 1px solid var(--border-strong);
-            font-size: 12px;
-            font-weight: 600;
+            gap: 14px;
+            padding: 14px;
+            border-radius: 14px;
+            background: var(--bg-canvas);
+            text-decoration: none;
             color: var(--text-heading);
+            margin-bottom: 10px;
+            transition: all 0.25s var(--spring);
+        }
+        .quick-tile:hover {
+            background: var(--primary-soft);
+            transform: translateX(4px);
         }
     </style>
 </head>
 <body>
     {% set user_name = session.get('full_name', 'User') %}
-    <header class="topbar">
-        <a href="/" class="top-left">
-            <div class="brand-logo">S</div>
-            <span class="brand-name">Study <span>Hub</span></span>
-        </a>
 
-<nav class="nav-links">
-    <a href="/">🏠 <span class="nav-text">Trang chủ</span></a>
-    <a href="/lectures">📚 <span class="nav-text">Bài giảng</span></a>
-    <a href="/notes">📝 <span class="nav-text">Ghi chú</span></a>
-    <a href="/calendar">📅 <span class="nav-text">Lịch</span></a>
-    <a href="/pomodoro">⏱️ <span class="nav-text">Tập trung</span></a>
-    <a href="/flashcards">🃏 <span class="nav-text">Flashcard</span></a>
-    <a href="/reminders">🤖 <span class="nav-text">Telegram</span></a>
-</nav>
+    <!-- MÀN MỞ ĐẦU XANH RỪNG SÂU (BẤM VÀO SẼ BUNG TRÒN MỞ DASHBOARD) -->
+    <div class="ambient-curtain" id="ambientCurtain" onclick="revealDashboard(event)">
+        <div class="curtain-pulse-ring">S</div>
+        <div style="font-size: 20px; font-weight: 700; letter-spacing: -0.3px;">Study Hub Workspace</div>
+        <div style="font-size: 13px; color: rgba(255,255,255,0.68);">Chạm vào màn hình để mở không gian học tập</div>
+    </div>
 
-        <div class="top-right">
-            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme(event)">☀️</button>
-            <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
-                <div class="avatar-circle">{{ user_name[0] | upper }}</div>
-                <span class="avatar-name">{{ user_name }}</span>
-            </button>
-            <div class="avatar-menu" id="avatarMenu">
-                <div class="avatar-menu-header">
-                    <div>{{ user_name }}</div>
-                    <span>Phím tắt: N (Ghi chú), / (Tìm)</span>
-                </div>
-                <a href="/logout">🚪 Đăng xuất</a>
+    <!-- THANH ICON RAIL BÊN TRÁI -->
+    <aside class="icon-rail">
+        <a href="/" class="rail-brand" title="Study Hub">S</a>
+        <nav class="rail-nav">
+            <div class="rail-indicator" id="railIndicator"></div>
+            <a href="/" class="rail-btn active">🏠<span class="rail-tooltip">Tổng quan</span></a>
+            <a href="/lectures" class="rail-btn">📚<span class="rail-tooltip">Bài giảng</span></a>
+            <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
+            <a href="/calendar" class="rail-btn">📅<span class="rail-tooltip">Lịch học</span></a>
+            <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
+            <a href="/flashcards" class="rail-btn">🃏<span class="rail-tooltip">Flashcard</span></a>
+            <a href="/reminders" class="rail-btn">📧<span class="rail-tooltip">Nhắc lịch</span></a>
+        </nav>
+    </aside>
+
+    <!-- KHÔNG GIAN LÀM VIỆC CHÍNH -->
+    <div class="app-shell">
+        <header class="floating-header">
+            <div class="page-title-group">
+                <h1>Xin chào, {{ user_name }} 👋</h1>
             </div>
+
+            <div class="pill-search">
+                <span>🔍</span>
+                <input type="text" placeholder="Tìm nhanh bài giảng, ghi chú..." onkeydown="if(event.key==='Enter') window.location.href='/lectures'">
+            </div>
+
+            <div class="header-actions">
+                <button class="circle-action" onclick="lockAmbientCurtain()" title="Chế độ nghỉ mắt (Ambient Veil)">🌿</button>
+                <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)" title="Đổi giao diện">🌙</button>
+                <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
+                    {{ user_name[0] | upper }}
+                </button>
+                <div class="avatar-menu" id="avatarMenu">
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
+                        <div style="font-size: 11.5px; color: var(--text-muted);">Study Hub Pro</div>
+                    </div>
+                    <a href="/logout">🚪 Đăng xuất</a>
+                </div>
+            </div>
+        </header>
+
+        <div class="viewport-scroll">
+            <!-- 4 THẺ KPI ĐẾM SỐ ĐỘNG -->
+            <section class="kpi-grid">
+                <div class="bento-card stagger-item">
+                    <div class="kpi-top">
+                        <span class="kpi-label">Bài giảng đã lưu</span>
+                        <div class="kpi-icon-pill">📚</div>
+                    </div>
+                    <div class="kpi-value" id="kpiLectures">0</div>
+                    <div class="kpi-trend" id="kpiLecSub">Đang đồng bộ...</div>
+                </div>
+
+                <div class="bento-card stagger-item">
+                    <div class="kpi-top">
+                        <span class="kpi-label">Thẻ ghi chú</span>
+                        <div class="kpi-icon-pill">📝</div>
+                    </div>
+                    <div class="kpi-value" id="kpiNotes">0</div>
+                    <div class="kpi-trend">Thư mục & Hình ảnh</div>
+                </div>
+
+                <div class="bento-card stagger-item">
+                    <div class="kpi-top">
+                        <span class="kpi-label">Công việc tồn đọng</span>
+                        <div class="kpi-icon-pill">📅</div>
+                    </div>
+                    <div class="kpi-value" id="kpiTasks">0</div>
+                    <div class="kpi-trend" id="kpiTaskSub">Đang kiểm tra lịch...</div>
+                </div>
+
+                <div class="bento-card stagger-item">
+                    <div class="kpi-top">
+                        <span class="kpi-label">Flashcard cần ôn</span>
+                        <div class="kpi-icon-pill">🃏</div>
+                    </div>
+                    <div class="kpi-value" id="kpiCards">0</div>
+                    <div class="kpi-trend" id="kpiCardSub">Spaced Repetition</div>
+                </div>
+            </section>
+
+            <!-- BIỂU ĐỒ TƯƠNG TÁC -->
+            <section class="charts-grid">
+                <div class="bento-card stagger-item">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h3 style="font-size: 16px; color: var(--text-heading);">Thời gian tập trung 7 ngày qua</h3>
+                            <p style="font-size: 12.5px; color: var(--text-muted);">Dữ liệu thực tế từ bộ đếm Pomodoro (phút/ngày)</p>
+                        </div>
+                        <a href="/pomodoro" class="btn-secondary btn-sm">+ Phiên học</a>
+                    </div>
+
+                    <div class="bar-chart-stage" id="weeklyBarStage"></div>
+                </div>
+
+                <div class="bento-card stagger-item" style="display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <h3 style="font-size: 16px; color: var(--text-heading);">Tiến độ hoàn thành bài giảng</h3>
+                        <p style="font-size: 12.5px; color: var(--text-muted);">Tỷ lệ slide đã đánh dấu học xong</p>
+                    </div>
+
+                    <div class="donut-wrap">
+                        <svg width="176" height="176" viewBox="0 0 176 176">
+                            <circle cx="88" cy="88" r="70" fill="none" stroke="var(--bg-subtle)" stroke-width="16"></circle>
+                            <circle id="donutArc" cx="88" cy="88" r="70" fill="none" stroke="var(--primary)" stroke-width="16"
+                                    stroke-linecap="round" stroke-dasharray="439.8" stroke-dashoffset="439.8"
+                                    transform="rotate(-90 88 88)"
+                                    style="transition: stroke-dashoffset 1.1s var(--spring);"></circle>
+                        </svg>
+                        <div class="donut-center-text">
+                            <strong id="donutPctText">0%</strong>
+                            <span>Đã hoàn thành</span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-around; font-size: 12.5px; color: var(--text-muted);">
+                        <span>🟢 Đã học: <b id="donutDoneCount" style="color: var(--text-heading);">0</b></span>
+                        <span>⚪ Tổng số: <b id="donutTotalCount" style="color: var(--text-heading);">0</b></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- LỊCH HÔM NAY & TRUY CẬP NHANH -->
+            <section class="bottom-grid">
+                <div class="bento-card stagger-item">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                        <h3 style="font-size: 16px; color: var(--text-heading);">Lịch trình hôm nay</h3>
+                        <a href="/calendar" class="btn-secondary btn-sm">Mở lịch →</a>
+                    </div>
+                    <div id="todayTasksBox">
+                        <p style="font-size: 13px; color: var(--text-muted);">Đang tải danh sách công việc...</p>
+                    </div>
+                </div>
+
+                <div class="bento-card stagger-item">
+                    <h3 style="font-size: 16px; color: var(--text-heading); margin-bottom: 14px;">Thao tác nhanh</h3>
+                    <a href="/lectures" class="quick-tile">
+                        <span style="font-size: 20px;">✨</span>
+                        <div>
+                            <div style="font-weight: 700; font-size: 13.5px;">AI Slide Tutor</div>
+                            <div style="font-size: 12px; color: var(--text-muted);">Tóm tắt slide & tạo câu hỏi trắc nghiệm</div>
+                        </div>
+                    </a>
+                    <a href="/notes?new=1" class="quick-tile">
+                        <span style="font-size: 20px;">🖼️</span>
+                        <div>
+                            <div style="font-weight: 700; font-size: 13.5px;">Tạo ghi chú & dán ảnh</div>
+                            <div style="font-size: 12px; color: var(--text-muted);">Lưu vào thư mục Drive cá nhân</div>
+                        </div>
+                    </a>
+                    <a href="/flashcards" class="quick-tile" style="margin-bottom: 0;">
+                        <span style="font-size: 20px;">🧠</span>
+                        <div>
+                            <div style="font-weight: 700; font-size: 13.5px;">Ôn tập Flashcard 3D</div>
+                            <div style="font-size: 12px; color: var(--text-muted);">Lật thẻ ghi nhớ theo chu kỳ lặp lại</div>
+                        </div>
+                    </a>
+                </div>
+            </section>
         </div>
-    </header>
+    </div>
 
-    <main class="container">
-        <section class="hero">
-            <div class="badge-pill">✦ Không gian học tập cá nhân</div>
-            <h1>Chào mừng trở lại, <span>{{ user_name }}</span></h1>
-            <p>Quản lý slide bài giảng, ghi chú nhanh và lịch trình ôn tập tập trung trên một nền tảng duy nhất.</p>
-            <div class="hero-actions">
-                <a href="/lectures" class="btn-primary">📚 Mở Bài giảng</a>
-                <a href="/notes" class="btn-secondary">📝 Tạo Ghi chú (Phím N)</a>
-            </div>
-        </section>
+    <script>
+        const curtain = document.getElementById("ambientCurtain");
+        if (sessionStorage.getItem("studyhub-curtain-seen") === "1") {
+            curtain.style.display = "none";
+        }
 
-        <section class="stats-grid">
-            <div class="stat-card">
-                <div>
-                    <div class="text-sub">Bài giảng đã lưu</div>
-                    <div class="num">{{ lec_count }}</div>
-                </div>
-                <a href="/lectures" class="btn-secondary btn-sm">Chi tiết</a>
-            </div>
-            <div class="stat-card">
-                <div>
-                    <div class="text-sub">Thẻ ghi chú</div>
-                    <div class="num">{{ note_count }}</div>
-                </div>
-                <a href="/notes" class="btn-secondary btn-sm">Chi tiết</a>
-            </div>
-            <div class="stat-card">
-                <div>
-                    <div class="text-sub">Công việc chưa xong</div>
-                    <div class="num">{{ pending_tasks }}</div>
-                </div>
-                <a href="/calendar" class="btn-secondary btn-sm">Chi tiết</a>
-            </div>
-        </section>
+        function revealDashboard(e) {
+            const x = e ? e.clientX : window.innerWidth / 2;
+            const y = e ? e.clientY : window.innerHeight / 2;
+            curtain.style.clipPath = `circle(0% at ${x}px ${y}px)`;
+            sessionStorage.setItem("studyhub-curtain-seen", "1");
+            setTimeout(() => { curtain.style.display = "none"; }, 850);
+        }
 
-        <section class="guide-card">
-            <div>
-                <div class="icon-square">📚</div>
-                <h2>1. Quản lý & Đọc Slide Bài giảng</h2>
-                <ul class="guide-list">
-                    <li><span class="tick">✓</span><span>Kéo thả trực tiếp file <b>PDF</b> hoặc <b>PPTX</b> để lưu lên đám mây.</span></li>
-                    <li><span class="tick">✓</span><span>Lọc nhanh theo môn học, sắp xếp theo tên hoặc mới nhất.</span></li>
-                    <li><span class="tick">✓</span><span>Chuyển trang Trước/Sau, phóng to, mở toàn màn hình hoặc trích xuất văn bản.</span></li>
-                </ul>
-                <a href="/lectures" class="btn-primary btn-sm">Đi tới Bài giảng →</a>
-            </div>
-            <div class="preview-box">
-                <span style="font-size: 28px;">📑</span>
-                <div style="font-weight: 600;">Trình đọc Slide thông minh</div>
-                <div class="text-sub">Nhấn <span class="kbd-hint">/</span> để tìm nhanh bài giảng</div>
-            </div>
-        </section>
+        function lockAmbientCurtain() {
+            curtain.style.display = "flex";
+            curtain.style.clipPath = "circle(0% at 90% 5%)";
+            requestAnimationFrame(() => {
+                curtain.style.clipPath = "circle(150% at 90% 5%)";
+            });
+        }
 
-        <section class="guide-card">
-            <div>
-                <div class="icon-square">📝</div>
-                <h2>2. Ghi chú nhanh & Checklist</h2>
-                <ul class="guide-list">
-                    <li><span class="tick">✓</span><span>Bấm vào ô thu gọn trên cùng hoặc nhấn phím <span class="kbd-hint">N</span> để tạo ghi chú mới.</span></li>
-                    <li><span class="tick">✓</span><span>Gắn nhãn phân loại (Tag), chọn màu thẻ rõ nét và ghim thẻ quan trọng lên đầu.</span></li>
-                    <li><span class="tick">✓</span><span>Hỗ trợ cú pháp checklist <code>- [ ]</code> để tick trực tiếp trên thẻ.</span></li>
-                </ul>
-                <a href="/notes" class="btn-primary btn-sm">Đi tới Ghi chú →</a>
-            </div>
-            <div class="preview-box">
-                <span style="font-size: 28px;">🗂️</span>
-                <div style="font-weight: 600;">Lưới thẻ Masonry 3 cột</div>
-                <div class="text-sub">Tự động sắp xếp gọn gàng theo độ dài nội dung</div>
-            </div>
-        </section>
+        async function hydrateDashboard() {
+            const res = await fetch("/api/dashboard-overview");
+            if (!res.ok) return;
+            const data = await res.json();
 
-        <section class="guide-card">
-            <div>
-                <div class="icon-square">📅</div>
-                <h2>3. Lịch học & Mức độ ưu tiên</h2>
-                <ul class="guide-list">
-                    <li><span class="tick">✓</span><span>Lịch tháng thu gọn trực quan với chấm chỉ báo ở những ngày có lịch học.</span></li>
-                    <li><span class="tick">✓</span><span>Phân loại công việc theo mức ưu tiên (Cao / Trung bình / Thấp).</span></li>
-                    <li><span class="tick">✓</span><span>Gắn trực tiếp bài giảng vào công việc để mở ngay slide khi tới giờ học.</span></li>
-                </ul>
-                <a href="/calendar" class="btn-primary btn-sm">Đi tới Lịch →</a>
-            </div>
-            <div class="preview-box">
-                <span style="font-size: 28px;">⏰</span>
-                <div style="font-weight: 600;">Theo dõi việc cần làm mỗi ngày</div>
-                <div class="text-sub">Đếm tự động số việc còn lại trong ngày</div>
-            </div>
-        </section>
-    </main>
+            const pendingTasks = Math.max(0, data.tasks.total - data.tasks.done);
+            animateCounter(document.getElementById("kpiLectures"), data.lectures.total);
+            animateCounter(document.getElementById("kpiNotes"), data.notes);
+            animateCounter(document.getElementById("kpiTasks"), pendingTasks);
+            animateCounter(document.getElementById("kpiCards"), data.flashcards.due);
+
+            document.getElementById("kpiLecSub").textContent = `✓ Đã học xong ${data.lectures.done}/${data.lectures.total} bài`;
+            document.getElementById("kpiTaskSub").textContent = `✓ Hoàn thành ${data.tasks.done}/${data.tasks.total} việc`;
+            document.getElementById("kpiCardSub").textContent = `Tổng ${data.flashcards.total} thẻ trong kho`;
+
+            const stage = document.getElementById("weeklyBarStage");
+            const maxMins = Math.max(...data.daily_bars.map(b => b.minutes), 30);
+            stage.innerHTML = data.daily_bars.map(b => {
+                const pct = b.minutes > 0 ? Math.max(12, Math.round((b.minutes / maxMins) * 100)) : 8;
+                return `
+                    <div class="bar-col">
+                        <div class="bar-pillar ${b.minutes > 0 ? 'has-data' : ''}" data-target-height="${pct}%">
+                            <span class="bar-tooltip">${b.minutes} phút</span>
+                        </div>
+                        <span class="bar-day" style="${b.is_today ? 'color: var(--primary-dark); font-weight: 800;' : ''}">${b.label}</span>
+                    </div>
+                `;
+            }).join("");
+
+            requestAnimationFrame(() => {
+                document.querySelectorAll(".bar-pillar").forEach((bar, i) => {
+                    setTimeout(() => {
+                        bar.style.height = bar.dataset.targetHeight;
+                    }, i * 70);
+                });
+            });
+
+            const lecPct = data.lectures.total > 0
+                ? Math.round((data.lectures.done / data.lectures.total) * 100)
+                : 0;
+            const circumference = 439.8;
+            const offset = circumference - (lecPct / 100) * circumference;
+            document.getElementById("donutArc").style.strokeDashoffset = offset;
+            animateCounter(document.getElementById("donutPctText"), lecPct, "%", 1000);
+            document.getElementById("donutDoneCount").textContent = data.lectures.done;
+            document.getElementById("donutTotalCount").textContent = data.lectures.total;
+
+            const tBox = document.getElementById("todayTasksBox");
+            if (!data.today_tasks.length) {
+                tBox.innerHTML = `<div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13.5px;">🎉 Hôm nay chưa có lịch hẹn nào tồn đọng!</div>`;
+            } else {
+                tBox.innerHTML = data.today_tasks.map(t => {
+                    const clean = t.title.includes("] ") ? t.title.split("] ", 1)[1] : t.title;
+                    return `
+                        <div class="mini-task-row">
+                            <span style="font-size: 13.5px; font-weight: 600; ${t.is_done ? 'text-decoration: line-through; opacity: 0.6;' : ''}">
+                                ${t.is_done ? '✅' : '🟢'} ${clean}
+                            </span>
+                            <span style="font-size: 12px; font-weight: 700; color: var(--primary-dark);">${t.start_time || 'Trong ngày'}</span>
+                        </div>
+                    `;
+                }).join("");
+            }
+        }
+
+        hydrateDashboard();
+    </script>
 </body>
 </html>
