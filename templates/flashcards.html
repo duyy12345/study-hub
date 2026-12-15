@@ -3,14 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Ôn tập Flashcard</title>
+    <title>Study Hub — Flashcard & Kiểm tra Slide</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
         .fc-container {
-            max-width: 1040px;
+            max-width: 1080px;
             width: 100%;
             margin: 0 auto;
+        }
+
+        /* Thanh chuyển đổi 2 chế độ: Flashcard vs Bài kiểm tra */
+        .mode-switcher {
+            display: inline-flex;
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            border-radius: 14px;
+            padding: 5px;
+            gap: 6px;
+            margin-bottom: 22px;
+            box-shadow: var(--shadow-soft);
+        }
+        .mode-tab-btn {
+            padding: 9px 18px;
+            border-radius: 10px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s var(--spring);
+        }
+        .mode-tab-btn.active {
+            background: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.26);
         }
 
         .fc-toolbar {
@@ -29,7 +57,7 @@
             flex-wrap: wrap;
         }
 
-        /* Sân khấu lật thẻ 3D mượt mà */
+        /* Sân khấu lật thẻ 3D */
         .study-box {
             background: var(--bg-card);
             border: 1px solid var(--border-hairline);
@@ -55,7 +83,7 @@
 
         .flip-stage {
             perspective: 1200px;
-            max-width: 660px;
+            max-width: 680px;
             margin: 0 auto 22px;
         }
 
@@ -122,6 +150,139 @@
             box-shadow: var(--shadow-float);
             border-color: rgba(16, 185, 129, 0.35);
         }
+
+        /* ==================== BÀI KIỂM TRA TRẮC NGHIỆM & GIẢI THÍCH BÊN CẠNH ==================== */
+        .quiz-setup-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            border-radius: 22px;
+            padding: 24px;
+            box-shadow: var(--shadow-soft);
+            margin-bottom: 24px;
+        }
+
+        .quiz-setup-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-top: 14px;
+        }
+
+        .quiz-sticky-bar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: var(--bg-card);
+            border: 1px solid var(--border-strong);
+            border-radius: 16px;
+            padding: 14px 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: var(--shadow-float);
+        }
+
+        .quiz-item-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            border-radius: 20px;
+            padding: 22px;
+            margin-bottom: 18px;
+            box-shadow: var(--shadow-soft);
+            transition: border-color 0.25s ease;
+        }
+        .quiz-item-card.graded-correct { border-color: #10b981; }
+        .quiz-item-card.graded-wrong { border-color: #ef4444; }
+
+        /* Khi đã nộp bài: chia 2 cột (Trái: Câu hỏi & Đáp án, Phải: Công thức & Giải thích chi tiết) */
+        .quiz-item-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        .quiz-item-layout.with-explanation {
+            grid-template-columns: 1.25fr 1fr;
+        }
+        @media (max-width: 860px) {
+            .quiz-item-layout.with-explanation { grid-template-columns: 1fr; }
+        }
+
+        .quiz-option-btn {
+            width: 100%;
+            text-align: left;
+            padding: 12px 15px;
+            border-radius: 12px;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-canvas);
+            color: var(--text-heading);
+            font-size: 14px;
+            line-height: 1.5;
+            cursor: pointer;
+            margin-bottom: 9px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            transition: all 0.2s var(--spring);
+        }
+        .quiz-option-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            transform: translateX(3px);
+        }
+        .quiz-option-btn.selected {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+            font-weight: 600;
+        }
+        .quiz-option-btn.correct-ans {
+            border-color: #10b981 !important;
+            background: rgba(16, 185, 129, 0.16) !important;
+            color: var(--text-heading) !important;
+            font-weight: 700;
+        }
+        .quiz-option-btn.wrong-ans {
+            border-color: #ef4444 !important;
+            background: rgba(239, 68, 68, 0.14) !important;
+            color: var(--danger) !important;
+            font-weight: 600;
+        }
+
+        .explanation-side-panel {
+            background: var(--bg-canvas);
+            border: 1px solid var(--border-strong);
+            border-radius: 16px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .formula-pill {
+            display: inline-block;
+            background: var(--primary-soft);
+            color: var(--primary-dark);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 12.5px;
+            font-weight: 700;
+        }
+
+        .score-banner {
+            background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
+            color: #ffffff;
+            border-radius: 22px;
+            padding: 24px 28px;
+            margin-bottom: 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            box-shadow: var(--shadow-float);
+        }
     </style>
 </head>
 <body>
@@ -144,11 +305,11 @@
     <div class="app-shell">
         <header class="floating-header">
             <div class="page-title-group">
-                <h1>Ôn tập Flashcard</h1>
+                <h1>Ôn tập & Kiểm tra Kiến thức</h1>
             </div>
 
             <div class="header-actions">
-                <button class="btn-secondary btn-sm" onclick="document.getElementById('aiFcModal').classList.add('show')">✨ Tạo từ Slide bằng AI</button>
+                <button class="btn-secondary btn-sm" onclick="document.getElementById('aiFcModal').classList.add('show')">✨ Tạo 15–20 thẻ từ Slide</button>
                 <button class="btn-primary btn-sm" onclick="document.getElementById('newFcModal').classList.add('show')">+ Thêm thẻ mới</button>
                 <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)">🌙</button>
                 <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
@@ -165,60 +326,122 @@
 
         <div class="viewport-scroll">
             <div class="fc-container">
-                <div class="fc-toolbar stagger-item">
-                    <div class="fc-filter-group">
-                        <select id="filterSubjectSelect" class="input-field" style="width: 220px;" onchange="applySubjectFilter()">
-                            <option value="all">📂 Tất cả môn học</option>
-                            {% for s in subjects %}
-                            <option value="{{ s.name }}">{{ s.name }}</option>
-                            {% endfor %}
-                        </select>
-                        <span id="dueSummary" style="font-size: 13.5px; color: var(--text-muted); font-weight: 600;">Đang tải...</span>
-                    </div>
-
-                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <button class="btn-primary btn-sm" id="btnPracticeAll" onclick="startPracticeAll(false)">🔄 Ôn tập lại toàn bộ</button>
-                        <button class="btn-secondary btn-sm" onclick="startPracticeAll(true)">🔀 Ôn ngẫu nhiên</button>
-                    </div>
+                <!-- CHUYỂN CHẾ ĐỘ FLASHCARD / KIỂM TRA TRẮC NGHIỆM -->
+                <div class="mode-switcher stagger-item">
+                    <button class="mode-tab-btn active" id="tabBtnFlashcards" onclick="switchHubMode('flashcards')">🃏 Ôn tập Flashcard</button>
+                    <button class="mode-tab-btn" id="tabBtnQuiz" onclick="switchHubMode('quiz')">📝 Bài kiểm tra trắc nghiệm (10–15 câu Random)</button>
                 </div>
 
-                <!-- KHUNG LẬT THẺ ÔN TẬP -->
-                <div class="study-box stagger-item" id="studyStage" style="display: none;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
-                        <strong id="studyModeBadge" style="color: var(--primary-dark);">Chế độ ôn tập</strong>
-                        <div style="display: flex; align-items: center; gap: 12px;">
-                            <span id="studyCounterText" style="font-weight: 700; color: var(--text-heading);">Thẻ 1 / 1</span>
-                            <button class="btn-secondary btn-sm" onclick="closeStudyStage()">Đóng</button>
+                <!-- ==================== CHẾ ĐỘ 1: ÔN TẬP FLASHCARD ==================== -->
+                <div id="flashcardsView">
+                    <div class="fc-toolbar stagger-item">
+                        <div class="fc-filter-group">
+                            <select id="filterSubjectSelect" class="input-field" style="width: 230px;" onchange="applySubjectFilter()">
+                                <option value="all">📂 Tất cả môn học</option>
+                                {% for s in subjects %}
+                                <option value="{{ s.name }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <span id="dueSummary" style="font-size: 13.5px; color: var(--text-muted); font-weight: 600;">Đang tải...</span>
+                        </div>
+
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button class="btn-primary btn-sm" id="btnPracticeAll" onclick="startPracticeAll(false)">🔄 Ôn tập lại toàn bộ</button>
+                            <button class="btn-secondary btn-sm" onclick="startPracticeAll(true)">🔀 Ôn ngẫu nhiên</button>
                         </div>
                     </div>
 
-                    <div class="study-progress-bar">
-                        <div class="study-progress-fill" id="studyProgressFill"></div>
-                    </div>
+                    <div class="study-box stagger-item" id="studyStage" style="display: none;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+                            <strong id="studyModeBadge" style="color: var(--primary-dark);">Chế độ ôn tập</strong>
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <span id="studyCounterText" style="font-weight: 700; color: var(--text-heading);">Thẻ 1 / 1</span>
+                                <button class="btn-secondary btn-sm" onclick="closeStudyStage()">Đóng</button>
+                            </div>
+                        </div>
 
-                    <div class="flip-stage" onclick="document.getElementById('activeFlipCard').classList.toggle('flipped')">
-                        <div class="flip-card" id="activeFlipCard">
-                            <div class="flip-face">
-                                <span id="cardSubjectTag" style="font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px;">Môn học</span>
-                                <h2 id="cardFrontText" style="font-size: 21px; color: var(--text-heading);">Câu hỏi</h2>
-                                <span style="font-size: 12px; color: var(--text-muted); margin-top: 22px;">Bấm vào thẻ hoặc nhấn phím Space để lật</span>
+                        <div class="study-progress-bar">
+                            <div class="study-progress-fill" id="studyProgressFill"></div>
+                        </div>
+
+                        <div class="flip-stage" onclick="document.getElementById('activeFlipCard').classList.toggle('flipped')">
+                            <div class="flip-card" id="activeFlipCard">
+                                <div class="flip-face">
+                                    <span id="cardSubjectTag" style="font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px;">Môn học</span>
+                                    <h2 id="cardFrontText" style="font-size: 21px; color: var(--text-heading);">Câu hỏi</h2>
+                                    <span style="font-size: 12px; color: var(--text-muted); margin-top: 22px;">Bấm vào thẻ hoặc nhấn phím Space để lật</span>
+                                </div>
+                                <div class="flip-face flip-back">
+                                    <span style="font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px;">Đáp án</span>
+                                    <p id="cardBackText" style="font-size: 16px; line-height: 1.65; color: var(--text-heading);">Nội dung trả lời</p>
+                                </div>
                             </div>
-                            <div class="flip-face flip-back">
-                                <span style="font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px;">Đáp án</span>
-                                <p id="cardBackText" style="font-size: 16px; line-height: 1.65; color: var(--text-heading);">Nội dung trả lời</p>
-                            </div>
+                        </div>
+
+                        <div class="rating-bar">
+                            <button class="btn-secondary" style="border-color: var(--danger); color: var(--danger);" onclick="rateCard(1)">😓 Quên (1 ngày)</button>
+                            <button class="btn-secondary" style="border-color: var(--warning); color: var(--warning);" onclick="rateCard(3)">🤔 Tạm nhớ (3 ngày)</button>
+                            <button class="btn-primary" onclick="rateCard(7)">😎 Thuộc lòng (7 ngày)</button>
                         </div>
                     </div>
 
-                    <div class="rating-bar">
-                        <button class="btn-secondary" style="border-color: var(--danger); color: var(--danger);" onclick="rateCard(1)">😓 Quên (1 ngày)</button>
-                        <button class="btn-secondary" style="border-color: var(--warning); color: var(--warning);" onclick="rateCard(3)">🤔 Tạm nhớ (3 ngày)</button>
-                        <button class="btn-primary" onclick="rateCard(7)">😎 Thuộc lòng (7 ngày)</button>
-                    </div>
+                    <h3 style="font-size: 16px; color: var(--text-heading); margin-bottom: 14px;">Danh sách thẻ đã lưu</h3>
+                    <div class="cards-grid" id="allCardsGrid"></div>
                 </div>
 
-                <h3 style="font-size: 16px; color: var(--text-heading); margin-bottom: 14px;">Danh sách thẻ đã lưu</h3>
-                <div class="cards-grid" id="allCardsGrid"></div>
+                <!-- ==================== CHẾ ĐỘ 2: BÀI KIỂM TRA KIẾN THỨC TỪ SLIDE ==================== -->
+                <div id="quizView" style="display: none;">
+                    <div class="quiz-setup-card stagger-item">
+                        <h2 style="font-size: 18px; color: var(--text-heading); margin-bottom: 6px;">🎯 Bài kiểm tra đánh giá kiến thức Slide</h2>
+                        <p style="font-size: 13.5px; color: var(--text-muted);">
+                            Mỗi lần tạo đề sẽ sinh ngẫu nhiên 10–15 câu hỏi mới từ bài giảng đã chọn (bao gồm câu lý thuyết, phân biệt mô hình và tính toán công thức). Sau khi nộp bài, mỗi câu đều có phần phân tích chi tiết bên cạnh.
+                        </p>
+
+                        <div class="quiz-setup-row">
+                            <select id="quizLectureSelect" class="input-field" style="flex: 1; min-width: 260px;">
+                                {% if not lectures %}
+                                <option value="">Chưa có bài giảng nào — Hãy tải slide lên trước</option>
+                                {% endif %}
+                                {% for lec in lectures %}
+                                <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
+                                {% endfor %}
+                            </select>
+
+                            <select id="quizQuestionCount" class="input-field" style="width: 160px;">
+                                <option value="10">10 câu hỏi</option>
+                                <option value="12" selected>12 câu hỏi</option>
+                                <option value="15">15 câu hỏi</option>
+                            </select>
+
+                            <button class="btn-primary" id="btnStartQuiz" onclick="generateRandomQuiz()">🎲 Tạo đề kiểm tra ngẫu nhiên</button>
+                        </div>
+                    </div>
+
+                    <!-- KHUNG HIỂN THỊ BÀI THI & KẾT QUẢ -->
+                    <div id="quizActiveArea" style="display: none;">
+                        <div class="score-banner" id="quizScoreBanner" style="display: none;">
+                            <div>
+                                <div style="font-size: 13px; opacity: 0.85; font-weight: 600;" id="quizResultMeta">Kết quả bài kiểm tra</div>
+                                <div style="font-size: 30px; font-weight: 800; margin: 4px 0;" id="quizScoreHeadline">0 / 12 câu đúng (0%)</div>
+                                <div style="font-size: 13.5px; opacity: 0.9;" id="quizScoreAdvice">Xem chi tiết công thức và giải thích phân biệt từng câu ở bên phải.</div>
+                            </div>
+                            <button class="btn-secondary" style="background: #ffffff; color: #064e3b; border: none;" onclick="generateRandomQuiz()">🎲 Làm đề random khác</button>
+                        </div>
+
+                        <div class="quiz-sticky-bar" id="quizProgressBar">
+                            <div>
+                                <strong id="quizTitleDisplay" style="font-size: 15px; color: var(--text-heading);">Đề kiểm tra</strong>
+                                <span id="quizAnsweredCount" style="font-size: 13px; color: var(--text-muted); margin-left: 12px;">Đã chọn: 0 / 0 câu</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <span id="quizTimerText" style="font-weight: 700; font-size: 14px; color: var(--primary-dark);">⏱️ 00:00</span>
+                                <button class="btn-primary btn-sm" id="btnSubmitQuiz" onclick="submitQuiz()">✅ Nộp bài & Xem giải thích</button>
+                            </div>
+                        </div>
+
+                        <div id="quizQuestionsContainer"></div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -234,7 +457,7 @@
                     <option value="{{ s.id }}">{{ s.name }}</option>
                     {% endfor %}
                 </select>
-                <input type="text" id="fcFront" class="input-field" required placeholder="Mặt trước (Thuật ngữ / Câu hỏi)">
+                <input type="text" id="fcFront" class="input-field" required placeholder="Mặt trước (Thuật ngữ / Câu hỏi / Công thức)">
                 <textarea id="fcBack" rows="3" class="input-field" required placeholder="Mặt sau (Định nghĩa / Đáp án)"></textarea>
                 <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px;">
                     <button type="button" class="btn-secondary" onclick="document.getElementById('newFcModal').classList.remove('show')">Hủy</button>
@@ -244,11 +467,11 @@
         </div>
     </div>
 
-    <!-- MODAL TẠO THẺ TỪ SLIDE BẰNG AI -->
+    <!-- MODAL TẠO 15–20 THẺ TỪ SLIDE BẰNG AI -->
     <div class="modal" id="aiFcModal">
         <div class="modal-box">
-            <h3 style="margin-bottom: 10px;">✨ Tự động tạo 6 Flashcard từ Slide</h3>
-            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">Gemini AI sẽ trích xuất các khái niệm quan trọng nhất từ bài giảng đã tải lên.</p>
+            <h3 style="margin-bottom: 10px;">✨ Tạo 15–20 Flashcard phủ toàn bộ Slide</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">Gemini AI sẽ quét toàn bộ nội dung bài giảng và tạo 15–20 thẻ bao quát mọi khái niệm, công thức và mô hình.</p>
             <select id="aiLectureSelect" class="input-field" style="margin-bottom: 16px;">
                 {% for lec in lectures %}
                 <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
@@ -256,19 +479,28 @@
             </select>
             <div style="display: flex; justify-content: flex-end; gap: 8px;">
                 <button type="button" class="btn-secondary" onclick="document.getElementById('aiFcModal').classList.remove('show')">Đóng</button>
-                <button type="button" class="btn-primary" id="btnGenAiFc" onclick="generateFromLecture()">Tạo bộ thẻ</button>
+                <button type="button" class="btn-primary" id="btnGenAiFc" onclick="generateFromLecture()">Tạo 15–20 thẻ</button>
             </div>
         </div>
     </div>
 
     <script>
+        /* ==================== LOGIC FLASHCARD ==================== */
         let allCards = [];
         let filteredCards = [];
         let studyQueue = [];
         let studyIndex = 0;
         let studyTotalInitial = 0;
-        let practiceMode = "due"; // "due" hoặc "all"
+        let practiceMode = "due";
         let todayStr = "";
+
+        function switchHubMode(mode) {
+            const isFc = mode === "flashcards";
+            document.getElementById("flashcardsView").style.display = isFc ? "block" : "none";
+            document.getElementById("quizView").style.display = isFc ? "none" : "block";
+            document.getElementById("tabBtnFlashcards").classList.toggle("active", isFc);
+            document.getElementById("tabBtnQuiz").classList.toggle("active", !isFc);
+        }
 
         async function loadFlashcards(keepQueue = false) {
             const res = await fetch("/api/flashcards");
@@ -301,7 +533,6 @@
                     document.getElementById("studyStage").style.display = "none";
                 }
             }
-
             renderAllGrid();
         }
 
@@ -421,7 +652,7 @@
             const lecId = document.getElementById("aiLectureSelect").value;
             if (!lecId) return;
             const btn = document.getElementById("btnGenAiFc");
-            btn.textContent = "⏳ Đang tạo...";
+            btn.textContent = "⏳ Đang quét toàn bộ slide...";
             btn.disabled = true;
 
             const res = await fetch("/api/flashcards/generate-from-lecture", {
@@ -430,11 +661,12 @@
                 body: JSON.stringify({ lecture_id: lecId })
             });
             const data = await res.json();
-            btn.textContent = "Tạo bộ thẻ";
+            btn.textContent = "Tạo 15–20 thẻ";
             btn.disabled = false;
 
             if (res.ok) {
                 document.getElementById("aiFcModal").classList.remove("show");
+                alert(`✅ Đã tạo thành công ${data.created} flashcard bao phủ toàn bộ slide!`);
                 await loadFlashcards();
             } else {
                 alert(data.error || "Lỗi tạo thẻ AI");
@@ -446,7 +678,175 @@
             await loadFlashcards();
         }
 
-        // Nhấn Space để lật thẻ nhanh
+        /* ==================== LOGIC BÀI KIỂM TRA TRẮC NGHIỆM RANDOM ==================== */
+        let quizQuestions = [];
+        let userAnswers = {};
+        let quizSubmitted = false;
+        let quizTimerInterval = null;
+        let quizElapsedSecs = 0;
+
+        async function generateRandomQuiz() {
+            const lecId = document.getElementById("quizLectureSelect").value;
+            const count = parseInt(document.getElementById("quizQuestionCount").value, 10);
+            if (!lecId) {
+                alert("Vui lòng chọn một bài giảng trước.");
+                return;
+            }
+
+            const btn = document.getElementById("btnStartQuiz");
+            btn.textContent = "⏳ AI đang biên soạn đề ngẫu nhiên...";
+            btn.disabled = true;
+
+            try {
+                const res = await fetch("/api/flashcards/generate-quiz", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ lecture_id: lecId, count })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(data.error || "Không thể tạo đề kiểm tra.");
+                    return;
+                }
+
+                quizQuestions = data.questions || [];
+                userAnswers = {};
+                quizSubmitted = false;
+
+                document.getElementById("quizActiveArea").style.display = "block";
+                document.getElementById("quizScoreBanner").style.display = "none";
+                document.getElementById("quizProgressBar").style.display = "flex";
+                document.getElementById("quizTitleDisplay").textContent = `Đề kiểm tra: ${data.lecture_title}`;
+                updateQuizCounter();
+                renderQuizQuestions();
+                startQuizTimer();
+                document.getElementById("quizActiveArea").scrollIntoView({ behavior: "smooth" });
+            } finally {
+                btn.textContent = "🎲 Tạo đề kiểm tra ngẫu nhiên";
+                btn.disabled = false;
+            }
+        }
+
+        function startQuizTimer() {
+            clearInterval(quizTimerInterval);
+            quizElapsedSecs = 0;
+            const timerEl = document.getElementById("quizTimerText");
+            timerEl.textContent = "⏱️ 00:00";
+            quizTimerInterval = setInterval(() => {
+                quizElapsedSecs++;
+                const m = String(Math.floor(quizElapsedSecs / 60)).padStart(2, "0");
+                const s = String(quizElapsedSecs % 60).padStart(2, "0");
+                timerEl.textContent = `⏱️ ${m}:${s}`;
+            }, 1000);
+        }
+
+        function selectQuizOption(qIdx, optIdx) {
+            if (quizSubmitted) return;
+            userAnswers[qIdx] = optIdx;
+            updateQuizCounter();
+            renderQuizQuestions();
+        }
+
+        function updateQuizCounter() {
+            const answered = Object.keys(userAnswers).length;
+            document.getElementById("quizAnsweredCount").textContent =
+                `Đã chọn: ${answered} / ${quizQuestions.length} câu`;
+        }
+
+        function escapeHtml(s) {
+            return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function renderQuizQuestions() {
+            const container = document.getElementById("quizQuestionsContainer");
+            const letters = ["A", "B", "C", "D"];
+
+            container.innerHTML = quizQuestions.map((q, qIdx) => {
+                const chosen = userAnswers[qIdx];
+                const isCorrect = quizSubmitted && chosen === q.correct_index;
+                const cardStateClass = quizSubmitted ? (isCorrect ? "graded-correct" : "graded-wrong") : "";
+
+                const optionsHtml = q.options.map((opt, optIdx) => {
+                    let cls = "quiz-option-btn";
+                    if (!quizSubmitted) {
+                        if (chosen === optIdx) cls += " selected";
+                    } else {
+                        if (optIdx === q.correct_index) cls += " correct-ans";
+                        else if (chosen === optIdx && chosen !== q.correct_index) cls += " wrong-ans";
+                    }
+
+                    return `
+                        <button type="button" class="${cls}" ${quizSubmitted ? "disabled" : ""} onclick="selectQuizOption(${qIdx}, ${optIdx})">
+                            <span style="font-weight: 800; min-width: 22px;">${letters[optIdx]}.</span>
+                            <span>${escapeHtml(opt)}</span>
+                        </button>
+                    `;
+                }).join("");
+
+                const explanationSideHtml = quizSubmitted ? `
+                    <div class="explanation-side-panel">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <strong style="font-size: 13.5px; color: ${isCorrect ? 'var(--primary-dark)' : 'var(--danger)'};">
+                                ${isCorrect ? '✅ Chính xác!' : (chosen === undefined ? '⚠️ Chưa chọn đáp án' : '❌ Chưa chính xác')}
+                            </strong>
+                            <span style="font-size: 12px; font-weight: 700; color: var(--primary-dark);">
+                                Đáp án đúng: ${letters[q.correct_index]}
+                            </span>
+                        </div>
+                        ${q.formula_or_concept ? `<div><span class="formula-pill">📐 ${escapeHtml(q.formula_or_concept)}</span></div>` : ""}
+                        <div style="font-size: 13.5px; line-height: 1.65; color: var(--text-body); white-space: pre-wrap;">${escapeHtml(q.explanation)}</div>
+                    </div>
+                ` : "";
+
+                return `
+                    <div class="quiz-item-card ${cardStateClass}">
+                        <div class="quiz-item-layout ${quizSubmitted ? 'with-explanation' : ''}">
+                            <div>
+                                <div style="font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 6px;">Câu ${qIdx + 1} / ${quizQuestions.length}</div>
+                                <h3 style="font-size: 16px; color: var(--text-heading); line-height: 1.55; margin-bottom: 14px;">${escapeHtml(q.question)}</h3>
+                                <div>${optionsHtml}</div>
+                            </div>
+                            ${explanationSideHtml}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function submitQuiz() {
+            if (!quizQuestions.length) return;
+            const unanswered = quizQuestions.length - Object.keys(userAnswers).length;
+            if (unanswered > 0 && !confirm(`Bạn còn ${unanswered} câu chưa chọn đáp án. Vẫn nộp bài để xem giải thích chứ?`)) {
+                return;
+            }
+
+            clearInterval(quizTimerInterval);
+            quizSubmitted = true;
+
+            let correctCount = 0;
+            quizQuestions.forEach((q, idx) => {
+                if (userAnswers[idx] === q.correct_index) correctCount++;
+            });
+
+            const pct = Math.round((correctCount / quizQuestions.length) * 100);
+            const mins = Math.floor(quizElapsedSecs / 60);
+            const secs = quizElapsedSecs % 60;
+
+            document.getElementById("quizProgressBar").style.display = "none";
+            document.getElementById("quizScoreBanner").style.display = "flex";
+            document.getElementById("quizResultMeta").textContent =
+                `Hoàn thành trong ${mins} phút ${secs} giây • Đánh giá thực tế từ Slide`;
+            document.getElementById("quizScoreHeadline").textContent =
+                `${correctCount} / ${quizQuestions.length} câu đúng (${pct}%)`;
+            document.getElementById("quizScoreAdvice").textContent =
+                pct >= 80
+                    ? "Nắm rất chắc kiến thức! Bạn có thể bấm 'Làm đề random khác' để thử thách thêm góc hỏi mới."
+                    : "Hãy xem phần công thức và phân tích sự khác nhau giữa các mô hình ngay bên cạnh từng câu sai để củng cố lại.";
+
+            renderQuizQuestions();
+            document.getElementById("quizScoreBanner").scrollIntoView({ behavior: "smooth" });
+        }
+
         document.addEventListener("keydown", (e) => {
             if (e.code === "Space" && document.getElementById("studyStage").style.display !== "none") {
                 const tag = (e.target.tagName || "").toLowerCase();

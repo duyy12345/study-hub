@@ -4,6 +4,7 @@ import os
 import threading
 import time
 import smtplib
+import random
 from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -750,53 +751,119 @@ def create_flashcard():
 
 @app.route("/api/flashcards/generate-from-lecture", methods=["POST"])
 @login_required
-def generate_flashcards_ai():
-    uid = session["user_id"]
-    data = request.get_json()
-    lecture_id = data.get("lecture_id")
+def generate_flashcards_from_lecture():
+    if not GEMINI_API_KEY:
+        return jsonify({"error": "Chưa cấu hình GEMINI_API_KEY."}), 500
 
-    client = get_gemini_client()
-    if not client:
-        return jsonify({"error": "Chưa cấu hình GEMINI_API_KEY trên Render."}), 400
+    uid = session["user_id"]
+    data = request.get_json(silent=True) or {}
+    lecture_id = data.get("lecture_id")
 
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT subject_id, title, extracted_text FROM lectures WHERE id = %s AND user_id = %s", (lecture_id, uid))
+    cursor.execute("SELECT title, subject_id, extracted_text FROM lectures WHERE id = %s AND user_id = %s", (lecture_id, uid))
     lec = cursor.fetchone()
     if not lec:
         conn.close()
         return jsonify({"error": "Không tìm thấy bài giảng."}), 404
 
+    source_text = (lec["extracted_text"] or "")[:24000]
     prompt = (
-        "Trích xuất đúng 6 thẻ ghi nhớ (flashcard) quan trọng nhất từ nội dung slide dưới đây bằng tiếng Việt. "
-        "Chỉ trả về duy nhất một mảng JSON hợp lệ theo định dạng: "
-        '[{"front": "Câu hỏi hoặc thuật ngữ", "back": "Định nghĩa hoặc câu trả lời ngắn gọn"}]. '
-        "Không thêm markdown ```json.\n\n"
-        f"Nội dung slide:\n{(lec['extracted_text'] or '')[:20000]}"
+        "Hãy phân tích TOÀN BỘ nội dung bài giảng dưới đây từ đầu đến cuối và tạo ra từ 15 đến 20 flashcard "
+        "bao phủ đầy đủ mọi khái niệm, định nghĩa, công thức, thuật toán, mô hình và ví dụ quan trọng trong bài giảng. "
+        "Không bỏ sót phần nào. Trả về DUY NHẤT một mảng JSON hợp lệ theo định dạng:\n"
+        '[{"front": "Câu hỏi / Thuật ngữ / Công thức cần nhớ", "back": "Giải thích ngắn gọn, chính xác, dễ nhớ"}]\n'
+        "Không thêm markdown ```json hay bất kỳ lời dẫn nào khác.\n\n"
+        f"Tiêu đề bài giảng: {lec['title']}\nNội dung:\n{source_text}"
     )
 
     try:
-        response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
-        raw = response.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        items = json.loads(raw)
+        raw = call_gemini_flash(prompt)
+        cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+        items = json.loads(cleaned)
         today_str = vn_now().strftime("%Y-%m-%d")
-        created = 0
-        for item in items:
-            f_txt = str(item.get("front", "")).strip()
-            b_txt = str(item.get("back", "")).strip()
-            if f_txt and b_txt:
-                cursor.execute("""
-                    INSERT INTO flashcards (user_id, subject_id, front, back, interval_days, next_review_date)
-                    VALUES (%s, %s, %s, %s, 1, %s)
-                """, (uid, lec["subject_id"], f_txt, b_txt, today_str))
-                created += 1
+        inserted = 0
+        for item in items[:20]:
+            front = str(item.get("front", "")).strip()
+            back = str(item.get("back", "")).strip()
+            if front and back:
+                cursor.execute(
+                    "INSERT INTO flashcards (user_id, subject_id, front, back, next_review_date) VALUES (%s, %s, %s, %s, %s)",
+                    (uid, lec["subject_id"], front, back, today_str)
+                )
+                inserted += 1
         conn.commit()
         conn.close()
-        return jsonify({"created": created})
+        return jsonify({"created": inserted})
     except Exception as e:
         conn.close()
-        return jsonify({"error": f"Không thể tạo flashcard từ AI: {str(e)}"}), 500
+        return jsonify({"error": f"Lỗi tạo flashcard AI: {str(e)}"}), 500
 
+
+@app.route("/api/flashcards/generate-quiz", methods=["POST"])
+@login_required
+def generate_quiz_from_lecture():
+    if not GEMINI_API_KEY:
+        return jsonify({"error": "Chưa cấu hình GEMINI_API_KEY."}), 500
+
+    uid = session["user_id"]
+    data = request.get_json(silent=True) or {}
+    lecture_id = data.get("lecture_id")
+    question_count = min(max(int(data.get("count", 12)), 10), 15)
+    seed_nonce = random.randint(100000, 999999)
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT title, extracted_text FROM lectures WHERE id = %s AND user_id = %s", (lecture_id, uid))
+    lec = cursor.fetchone()
+    conn.close()
+
+    if not lec:
+        return jsonify({"error": "Không tìm thấy bài giảng."}), 404
+
+    source_text = (lec["extracted_text"] or "")[:24000]
+    prompt = (
+        f"Bạn là giảng viên đại học đang ra đề kiểm tra đánh giá năng lực thực chất cho sinh viên (Mã đề ngẫu nhiên #{seed_nonce}). "
+        f"Dựa trên TOÀN BỘ nội dung bài giảng dưới đây, hãy tạo đúng {question_count} câu hỏi trắc nghiệm 4 lựa chọn (A, B, C, D) "
+        "hoàn toàn mới, đa dạng góc tiếp cận (bao gồm câu hỏi hiểu bản chất, bài tập tính toán áp dụng công thức nếu slide có số liệu/công thức, "
+        "và câu hỏi phân biệt các mô hình/thuật toán dễ nhầm lẫn).\n\n"
+        "YÊU CẦU BẮT BUỘC VỀ PHẦN GIẢI THÍCH:\n"
+        "- Trường 'explanation' phải giải thích cực kỳ cụ thể và rõ ràng:\n"
+        "  + Nếu là câu tính toán: ghi rõ CÔNG THỨC gốc, từng bước thay số và kết quả cuối cùng.\n"
+        "  + Nếu là câu phân biệt model/thuật toán/khái niệm: chỉ rõ vì sao đáp án đúng là chính xác và phân tích vì sao các lựa chọn nhiễu còn lại bị sai hoặc nhầm sang mô hình khác.\n"
+        "- Trả về DUY NHẤT một mảng JSON hợp lệ theo đúng cấu trúc:\n"
+        '[{"question": "Nội dung câu hỏi", "options": ["Lựa chọn 1", "Lựa chọn 2", "Lựa chọn 3", "Lựa chọn 4"], '
+        '"correct_index": 0, "formula_or_concept": "Tên công thức hoặc khái niệm cốt lõi", '
+        '"explanation": "Giải thích chi tiết từng bước tại sao đúng và tại sao các phương án khác sai"}]\n'
+        "Không thêm markdown ```json hay văn bản ngoài JSON.\n\n"
+        f"Bài giảng: {lec['title']}\nNội dung slide:\n{source_text}"
+    )
+
+    try:
+        raw = call_gemini_flash(prompt)
+        cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+        questions = json.loads(cleaned)
+        valid_questions = []
+        for q in questions[:15]:
+            opts = q.get("options", [])
+            c_idx = int(q.get("correct_index", 0))
+            if q.get("question") and len(opts) == 4 and 0 <= c_idx < 4:
+                # Xáo trộn ngẫu nhiên thứ tự 4 đáp án trên server để chống học vẹt vị trí
+                correct_text = opts[c_idx]
+                shuffled_opts = list(opts)
+                random.shuffle(shuffled_opts)
+                new_correct_idx = shuffled_opts.index(correct_text)
+                valid_questions.append({
+                    "question": str(q["question"]).strip(),
+                    "options": shuffled_opts,
+                    "correct_index": new_correct_idx,
+                    "formula_or_concept": str(q.get("formula_or_concept", "")).strip(),
+                    "explanation": str(q.get("explanation", "")).strip()
+                })
+        random.shuffle(valid_questions)
+        return jsonify({"lecture_title": lec["title"], "questions": valid_questions})
+    except Exception as e:
+        return jsonify({"error": f"Lỗi tạo đề kiểm tra AI: {str(e)}"}), 500
 
 @app.route("/api/flashcards/<int:card_id>/review", methods=["POST"])
 @login_required
