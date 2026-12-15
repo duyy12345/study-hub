@@ -7,108 +7,100 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
-        body { overflow-y: auto; height: auto; min-height: 100vh; }
-
-        .rem-wrap {
-            max-width: 720px;
+        .rem-container {
+            max-width: 760px;
             width: 100%;
-            margin: 32px auto 64px;
-            padding: 0 24px;
-        }
-
-        .card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
-            padding: 28px;
-            box-shadow: var(--shadow-card);
-            margin-bottom: 24px;
+            margin: 0 auto;
         }
 
         .step-list {
-            margin: 16px 0 0 20px;
+            margin: 14px 0 0 20px;
             display: flex;
             flex-direction: column;
             gap: 10px;
             font-size: 14px;
-            color: var(--text-primary);
+            line-height: 1.6;
         }
     </style>
 </head>
 <body>
-{% set user_name = session.get('full_name', 'User') %}
-<aside class="icon-rail">
-    <a href="/" class="rail-brand" title="Study Hub">S</a>
-    <nav class="rail-nav">
-        <div class="rail-indicator" id="railIndicator"></div>
-        <a href="/" class="rail-btn">🏠<span class="rail-tooltip">Tổng quan</span></a>
-        <a href="/lectures" class="rail-btn active">📚<span class="rail-tooltip">Bài giảng</span></a>
-        <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
-        <a href="/calendar" class="rail-btn">📅<span class="rail-tooltip">Lịch học</span></a>
-        <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
-        <a href="/flashcards" class="rail-btn">🃏<span class="rail-tooltip">Flashcard</span></a>
-        <a href="/reminders" class="rail-btn">📧<span class="rail-tooltip">Nhắc lịch</span></a>
-    </nav>
-</aside>
+    {% set user_name = session.get('full_name', 'User') %}
 
-<div class="app-shell">
-    <header class="floating-header">
-        <div class="page-title-group">
-            <h1>Thư viện Bài giảng</h1>
-        </div>
-        <div class="header-actions">
-            <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)" title="Đổi giao diện">🌙</button>
-            <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
-                {{ user_name[0] | upper }}
-            </button>
-            <div class="avatar-menu" id="avatarMenu">
-                <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
-                    <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
+    <aside class="icon-rail">
+        <a href="/" class="rail-brand" title="Study Hub">S</a>
+        <nav class="rail-nav">
+            <div class="rail-indicator" id="railIndicator"></div>
+            <a href="/" class="rail-btn">🏠<span class="rail-tooltip">Tổng quan</span></a>
+            <a href="/lectures" class="rail-btn">📚<span class="rail-tooltip">Bài giảng</span></a>
+            <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
+            <a href="/calendar" class="rail-btn">📅<span class="rail-tooltip">Lịch học</span></a>
+            <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
+            <a href="/flashcards" class="rail-btn">🃏<span class="rail-tooltip">Flashcard</span></a>
+            <a href="/reminders" class="rail-btn active">📧<span class="rail-tooltip">Nhắc lịch</span></a>
+        </nav>
+    </aside>
+
+    <div class="app-shell">
+        <header class="floating-header">
+            <div class="page-title-group">
+                <h1>Nhắc lịch qua Gmail</h1>
+            </div>
+
+            <div class="header-actions">
+                <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)">🌙</button>
+                <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
+                    {{ user_name[0] | upper }}
+                </button>
+                <div class="avatar-menu" id="avatarMenu">
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
+                    </div>
+                    <a href="/logout">🚪 Đăng xuất</a>
                 </div>
-                <a href="/logout">🚪 Đăng xuất</a>
+            </div>
+        </header>
+
+        <div class="viewport-scroll">
+            <div class="rem-container">
+                <div class="bento-card stagger-item" style="margin-bottom: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                        <h2 style="font-size: 18px;">📧 Tự động gửi thư nhắc lịch học</h2>
+                        <span style="padding: 5px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; background: {{ 'var(--primary-soft)' if gmail_ready else 'var(--danger-soft)' }}; color: {{ 'var(--primary-dark)' if gmail_ready else 'var(--danger)' }};">
+                            {{ 'Gmail SMTP: Sẵn sàng' if gmail_ready else 'Thiếu GMAIL_APP_PASSWORD' }}
+                        </span>
+                    </div>
+                    <p style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 18px;">
+                        Hệ thống tự động gửi email nhắc việc trước 15 phút (khi công việc trên Lịch có đặt giờ) và tổng hợp danh sách Flashcard cần ôn trong ngày.
+                    </p>
+
+                    <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+                        <input type="email" id="reminderEmailInput" class="input-field" value="{{ reminder_email }}" placeholder="Nhập địa chỉ Gmail của bạn (VD: tenban@gmail.com)">
+                        <button class="btn-primary" onclick="saveEmail()">Lưu Gmail</button>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <button class="btn-secondary" onclick="sendTestEmail()">📨 Gửi email thử nghiệm</button>
+                        <button class="btn-secondary" onclick="sendDailySummary()">📅 Gửi lịch học hôm nay ngay</button>
+                    </div>
+
+                    <p id="remFeedback" style="margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--primary-dark);"></p>
+                </div>
+
+                <div class="bento-card stagger-item">
+                    <h3 style="font-size: 16px;">Hướng dẫn cấu hình App Password Gmail trên Render</h3>
+                    <ol class="step-list">
+                        <li>Truy cập <b>myaccount.google.com</b> → mục <b>Bảo mật (Security)</b> và bật <b>Xác minh 2 bước (2-Step Verification)</b>.</li>
+                        <li>Tìm mục <b>Mật khẩu ứng dụng (App passwords)</b>, đặt tên là <code>Study Hub</code> rồi bấm <b>Tạo</b> để lấy chuỗi mật khẩu 16 ký tự.</li>
+                        <li>Trên trang quản lý <b>Render.com</b> → <b>Environment</b>, thêm 2 biến:
+                            <br>• <code>GMAIL_SENDER</code> = địa chỉ Gmail của bạn
+                            <br>• <code>GMAIL_APP_PASSWORD</code> = chuỗi 16 ký tự vừa tạo (viết liền không dấu cách)
+                        </li>
+                        <li>Nhập email nhận thông báo vào ô phía trên, bấm <b>Lưu Gmail</b> rồi bấm <b>Gửi email thử nghiệm</b>.</li>
+                    </ol>
+                </div>
             </div>
         </div>
-    </header>
-    <!-- Giữ nguyên nội dung chính của từng trang ở đây -->
-
-    <main class="rem-wrap">
-        <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h1>📧 Nhắc lịch qua Gmail</h1>
-                <span style="padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; background: {{ 'var(--success-soft)' if gmail_ready else 'var(--danger-soft)' }}; color: {{ 'var(--success)' if gmail_ready else 'var(--danger)' }};">
-                    {{ 'Gmail SMTP: Sẵn sàng' if gmail_ready else 'Thiếu GMAIL_APP_PASSWORD' }}
-                </span>
-            </div>
-            <p class="text-sub" style="margin-bottom: 20px;">
-                Tự động gửi email nhắc việc trước 15 phút (khi công việc trên Lịch có đặt giờ) và tổng hợp danh sách ôn tập trong ngày vào hộp thư Gmail của bạn.
-            </p>
-
-            <div style="display: flex; gap: 10px; margin-bottom: 16px;">
-                <input type="email" id="reminderEmailInput" class="input-field" value="{{ reminder_email }}" placeholder="Nhập địa chỉ Gmail của bạn (VD: tenban@gmail.com)">
-                <button class="btn-primary" onclick="saveEmail()">Lưu Gmail</button>
-            </div>
-
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button class="btn-secondary" onclick="sendTestEmail()">📨 Gửi email thử nghiệm</button>
-                <button class="btn-secondary" onclick="sendDailySummary()">📅 Gửi lịch học hôm nay ngay</button>
-            </div>
-
-            <p id="remFeedback" style="margin-top: 14px; font-size: 13px; color: var(--primary);"></p>
-        </div>
-
-        <div class="card">
-            <h3>Cách lấy Mật khẩu ứng dụng Gmail (App Password) trong 1 phút</h3>
-            <ol class="step-list">
-                <li>Truy cập <b>myaccount.google.com</b> → mục <b>Bảo mật (Security)</b> và đảm bảo đã bật <b>Xác minh 2 bước (2-Step Verification)</b>.</li>
-                <li>Tìm kiếm mục <b>Mật khẩu ứng dụng (App passwords)</b>, đặt tên là <code>Study Hub</code> rồi bấm <b>Tạo</b> để lấy chuỗi mật khẩu 16 ký tự.</li>
-                <li>Trên trang quản lý <b>Render.com</b> → <b>Environment Variables</b>, thêm 2 biến:
-                    <br>• <code>GMAIL_SENDER</code> = địa chỉ Gmail của bạn
-                    <br>• <code>GMAIL_APP_PASSWORD</code> = chuỗi 16 ký tự vừa tạo (viết liền không dấu cách)
-                </li>
-                <li>Nhập email nhận thông báo vào ô phía trên, bấm <b>Lưu Gmail</b> rồi bấm <b>Gửi email thử nghiệm</b>.</li>
-            </ol>
-        </div>
-    </main>
+    </div>
 
     <script>
         async function saveEmail() {

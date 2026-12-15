@@ -3,20 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Flashcard</title>
+    <title>Study Hub — Ôn tập Flashcard</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
-        body { overflow-y: auto; height: auto; min-height: 100vh; }
-
-        .fc-wrap {
-            max-width: 980px;
+        .fc-container {
+            max-width: 1040px;
             width: 100%;
-            margin: 24px auto 64px;
-            padding: 0 24px;
+            margin: 0 auto;
         }
 
-        .fc-header {
+        .fc-toolbar {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -25,19 +22,49 @@
             margin-bottom: 24px;
         }
 
-        /* 3D Flip Card Stage */
+        .fc-filter-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Sân khấu lật thẻ 3D mượt mà */
+        .study-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            border-radius: 24px;
+            padding: 24px 28px 28px;
+            margin-bottom: 32px;
+            box-shadow: var(--shadow-soft);
+        }
+
+        .study-progress-bar {
+            height: 6px;
+            background: var(--bg-subtle);
+            border-radius: 99px;
+            overflow: hidden;
+            margin: 12px 0 24px;
+        }
+        .study-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #059669);
+            width: 0%;
+            transition: width 0.45s var(--spring);
+        }
+
         .flip-stage {
-            perspective: 1000px;
-            max-width: 640px;
-            margin: 0 auto 24px;
+            perspective: 1200px;
+            max-width: 660px;
+            margin: 0 auto 22px;
         }
 
         .flip-card {
             width: 100%;
-            min-height: 260px;
+            min-height: 270px;
             position: relative;
             transform-style: preserve-3d;
-            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: transform 0.6s var(--spring);
             cursor: pointer;
         }
         .flip-card.flipped { transform: rotateY(180deg); }
@@ -46,21 +73,21 @@
             position: absolute;
             inset: 0;
             backface-visibility: hidden;
-            background: var(--bg-card);
+            background: var(--bg-canvas);
             border: 1px solid var(--border-strong);
-            border-radius: var(--radius-lg);
+            border-radius: 20px;
             padding: 32px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
-            box-shadow: var(--shadow-card);
+            box-shadow: var(--shadow-soft);
         }
         .flip-back {
             transform: rotateY(180deg);
             border-color: var(--primary);
-            background: var(--bg-elevated);
+            background: var(--primary-soft);
         }
 
         .rating-bar {
@@ -68,7 +95,6 @@
             justify-content: center;
             gap: 12px;
             flex-wrap: wrap;
-            margin-bottom: 36px;
         }
 
         .cards-grid {
@@ -76,100 +102,131 @@
             grid-template-columns: repeat(3, 1fr);
             gap: 16px;
         }
-        @media (max-width: 820px) { .cards-grid { grid-template-columns: repeat(2, 1fr); } }
-        @media (max-width: 540px) { .cards-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 900px) { .cards-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 560px) { .cards-grid { grid-template-columns: 1fr; } }
 
         .mini-fc {
             background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 16px;
+            border: 1px solid var(--border-hairline);
+            border-radius: 18px;
+            padding: 18px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            gap: 12px;
+            gap: 14px;
+            box-shadow: var(--shadow-soft);
+            transition: transform 0.28s var(--spring), box-shadow 0.28s var(--spring), border-color 0.28s ease;
+        }
+        .mini-fc:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-float);
+            border-color: rgba(16, 185, 129, 0.35);
         }
     </style>
 </head>
 <body>
-{% set user_name = session.get('full_name', 'User') %}
-<aside class="icon-rail">
-    <a href="/" class="rail-brand" title="Study Hub">S</a>
-    <nav class="rail-nav">
-        <div class="rail-indicator" id="railIndicator"></div>
-        <a href="/" class="rail-btn">🏠<span class="rail-tooltip">Tổng quan</span></a>
-        <a href="/lectures" class="rail-btn active">📚<span class="rail-tooltip">Bài giảng</span></a>
-        <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
-        <a href="/calendar" class="rail-btn">📅<span class="rail-tooltip">Lịch học</span></a>
-        <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
-        <a href="/flashcards" class="rail-btn">🃏<span class="rail-tooltip">Flashcard</span></a>
-        <a href="/reminders" class="rail-btn">📧<span class="rail-tooltip">Nhắc lịch</span></a>
-    </nav>
-</aside>
+    {% set user_name = session.get('full_name', 'User') %}
 
-<div class="app-shell">
-    <header class="floating-header">
-        <div class="page-title-group">
-            <h1>Thư viện Bài giảng</h1>
-        </div>
-        <div class="header-actions">
-            <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)" title="Đổi giao diện">🌙</button>
-            <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
-                {{ user_name[0] | upper }}
-            </button>
-            <div class="avatar-menu" id="avatarMenu">
-                <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
-                    <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
-                </div>
-                <a href="/logout">🚪 Đăng xuất</a>
-            </div>
-        </div>
-    </header>
-    <!-- Giữ nguyên nội dung chính của từng trang ở đây -->
+    <aside class="icon-rail">
+        <a href="/" class="rail-brand" title="Study Hub">S</a>
+        <nav class="rail-nav">
+            <div class="rail-indicator" id="railIndicator"></div>
+            <a href="/" class="rail-btn">🏠<span class="rail-tooltip">Tổng quan</span></a>
+            <a href="/lectures" class="rail-btn">📚<span class="rail-tooltip">Bài giảng</span></a>
+            <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
+            <a href="/calendar" class="rail-btn">📅<span class="rail-tooltip">Lịch học</span></a>
+            <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
+            <a href="/flashcards" class="rail-btn active">🃏<span class="rail-tooltip">Flashcard</span></a>
+            <a href="/reminders" class="rail-btn">📧<span class="rail-tooltip">Nhắc lịch</span></a>
+        </nav>
+    </aside>
 
-    <main class="fc-wrap">
-        <div class="fc-header">
-            <div>
+    <div class="app-shell">
+        <header class="floating-header">
+            <div class="page-title-group">
                 <h1>Ôn tập Flashcard</h1>
-                <p class="text-sub" id="dueSummary">Đang tải danh sách thẻ...</p>
             </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button class="btn-secondary" onclick="document.getElementById('aiFcModal').classList.add('show')">✨ Tạo từ Slide bằng AI</button>
-                <button class="btn-primary" onclick="document.getElementById('newFcModal').classList.add('show')">+ Thêm thẻ mới</button>
-            </div>
-        </div>
 
-        <!-- VÙNG LẬT THẺ ÔN TẬP -->
-        <div id="studyStage" style="display: none;">
-            <div class="flip-stage" onclick="document.getElementById('activeFlipCard').classList.toggle('flipped')">
-                <div class="flip-card" id="activeFlipCard">
-                    <div class="flip-face">
-                        <span class="text-sub" id="cardSubjectTag" style="margin-bottom: 12px;">Môn học</span>
-                        <h2 id="cardFrontText" style="font-size: 20px;">Câu hỏi</h2>
-                        <span class="text-sub" style="margin-top: 20px;">(Bấm vào thẻ để xem đáp án)</span>
+            <div class="header-actions">
+                <button class="btn-secondary btn-sm" onclick="document.getElementById('aiFcModal').classList.add('show')">✨ Tạo từ Slide bằng AI</button>
+                <button class="btn-primary btn-sm" onclick="document.getElementById('newFcModal').classList.add('show')">+ Thêm thẻ mới</button>
+                <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)">🌙</button>
+                <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
+                    {{ user_name[0] | upper }}
+                </button>
+                <div class="avatar-menu" id="avatarMenu">
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
                     </div>
-                    <div class="flip-face flip-back">
-                        <span class="text-sub" style="margin-bottom: 12px;">Đáp án</span>
-                        <p id="cardBackText" style="font-size: 16px; line-height: 1.6;">Nội dung trả lời</p>
-                    </div>
+                    <a href="/logout">🚪 Đăng xuất</a>
                 </div>
             </div>
+        </header>
 
-            <div class="rating-bar">
-                <button class="btn-secondary" style="border-color: var(--danger); color: var(--danger);" onclick="rateCard(1)">😓 Quên (1 ngày)</button>
-                <button class="btn-secondary" style="border-color: var(--warning); color: var(--warning);" onclick="rateCard(3)">🤔 Tạm nhớ (3 ngày)</button>
-                <button class="btn-primary" style="background: var(--success);" onclick="rateCard(7)">😎 Thuộc lòng (7 ngày)</button>
+        <div class="viewport-scroll">
+            <div class="fc-container">
+                <div class="fc-toolbar stagger-item">
+                    <div class="fc-filter-group">
+                        <select id="filterSubjectSelect" class="input-field" style="width: 220px;" onchange="applySubjectFilter()">
+                            <option value="all">📂 Tất cả môn học</option>
+                            {% for s in subjects %}
+                            <option value="{{ s.name }}">{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <span id="dueSummary" style="font-size: 13.5px; color: var(--text-muted); font-weight: 600;">Đang tải...</span>
+                    </div>
+
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button class="btn-primary btn-sm" id="btnPracticeAll" onclick="startPracticeAll(false)">🔄 Ôn tập lại toàn bộ</button>
+                        <button class="btn-secondary btn-sm" onclick="startPracticeAll(true)">🔀 Ôn ngẫu nhiên</button>
+                    </div>
+                </div>
+
+                <!-- KHUNG LẬT THẺ ÔN TẬP -->
+                <div class="study-box stagger-item" id="studyStage" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+                        <strong id="studyModeBadge" style="color: var(--primary-dark);">Chế độ ôn tập</strong>
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <span id="studyCounterText" style="font-weight: 700; color: var(--text-heading);">Thẻ 1 / 1</span>
+                            <button class="btn-secondary btn-sm" onclick="closeStudyStage()">Đóng</button>
+                        </div>
+                    </div>
+
+                    <div class="study-progress-bar">
+                        <div class="study-progress-fill" id="studyProgressFill"></div>
+                    </div>
+
+                    <div class="flip-stage" onclick="document.getElementById('activeFlipCard').classList.toggle('flipped')">
+                        <div class="flip-card" id="activeFlipCard">
+                            <div class="flip-face">
+                                <span id="cardSubjectTag" style="font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px;">Môn học</span>
+                                <h2 id="cardFrontText" style="font-size: 21px; color: var(--text-heading);">Câu hỏi</h2>
+                                <span style="font-size: 12px; color: var(--text-muted); margin-top: 22px;">Bấm vào thẻ hoặc nhấn phím Space để lật</span>
+                            </div>
+                            <div class="flip-face flip-back">
+                                <span style="font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px;">Đáp án</span>
+                                <p id="cardBackText" style="font-size: 16px; line-height: 1.65; color: var(--text-heading);">Nội dung trả lời</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rating-bar">
+                        <button class="btn-secondary" style="border-color: var(--danger); color: var(--danger);" onclick="rateCard(1)">😓 Quên (1 ngày)</button>
+                        <button class="btn-secondary" style="border-color: var(--warning); color: var(--warning);" onclick="rateCard(3)">🤔 Tạm nhớ (3 ngày)</button>
+                        <button class="btn-primary" onclick="rateCard(7)">😎 Thuộc lòng (7 ngày)</button>
+                    </div>
+                </div>
+
+                <h3 style="font-size: 16px; color: var(--text-heading); margin-bottom: 14px;">Danh sách thẻ đã lưu</h3>
+                <div class="cards-grid" id="allCardsGrid"></div>
             </div>
         </div>
-
-        <h3 style="margin-bottom: 16px;">Tất cả thẻ đã lưu</h3>
-        <div class="cards-grid" id="allCardsGrid"></div>
-    </main>
+    </div>
 
     <!-- MODAL THÊM THẺ THỦ CÔNG -->
     <div class="modal" id="newFcModal">
         <div class="modal-box">
-            <h3 style="margin-bottom: 16px;">Tạo Flashcard mới</h3>
+            <h3 style="margin-bottom: 14px;">Tạo Flashcard mới</h3>
             <form onsubmit="submitManualCard(event)" style="display: flex; flex-direction: column; gap: 12px;">
                 <select id="fcSubject" class="input-field">
                     <option value="">Chọn môn học (tùy chọn)</option>
@@ -179,7 +236,7 @@
                 </select>
                 <input type="text" id="fcFront" class="input-field" required placeholder="Mặt trước (Thuật ngữ / Câu hỏi)">
                 <textarea id="fcBack" rows="3" class="input-field" required placeholder="Mặt sau (Định nghĩa / Đáp án)"></textarea>
-                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px;">
                     <button type="button" class="btn-secondary" onclick="document.getElementById('newFcModal').classList.remove('show')">Hủy</button>
                     <button type="submit" class="btn-primary">Lưu thẻ</button>
                 </div>
@@ -190,8 +247,8 @@
     <!-- MODAL TẠO THẺ TỪ SLIDE BẰNG AI -->
     <div class="modal" id="aiFcModal">
         <div class="modal-box">
-            <h3 style="margin-bottom: 12px;">✨ Tự động tạo 6 Flashcard từ Slide</h3>
-            <p class="text-sub" style="margin-bottom: 16px;">Gemini AI sẽ trích xuất các khái niệm quan trọng nhất từ bài giảng đã tải lên.</p>
+            <h3 style="margin-bottom: 10px;">✨ Tự động tạo 6 Flashcard từ Slide</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">Gemini AI sẽ trích xuất các khái niệm quan trọng nhất từ bài giảng đã tải lên.</p>
             <select id="aiLectureSelect" class="input-field" style="margin-bottom: 16px;">
                 {% for lec in lectures %}
                 <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
@@ -206,32 +263,92 @@
 
     <script>
         let allCards = [];
-        let dueQueue = [];
+        let filteredCards = [];
+        let studyQueue = [];
+        let studyIndex = 0;
+        let studyTotalInitial = 0;
+        let practiceMode = "due"; // "due" hoặc "all"
         let todayStr = "";
 
-        async function loadFlashcards() {
+        async function loadFlashcards(keepQueue = false) {
             const res = await fetch("/api/flashcards");
             const data = await res.json();
             allCards = data.cards;
             todayStr = data.today;
-            dueQueue = allCards.filter(c => c.next_review_date <= todayStr);
+            applySubjectFilter(keepQueue);
+        }
 
+        function applySubjectFilter(keepQueue = false) {
+            const sub = document.getElementById("filterSubjectSelect").value;
+            filteredCards = sub === "all"
+                ? [...allCards]
+                : allCards.filter(c => c.subject_name === sub);
+
+            const dueCards = filteredCards.filter(c => c.next_review_date <= todayStr);
             document.getElementById("dueSummary").textContent =
-                `Cần ôn hôm nay: ${dueQueue.length} thẻ • Tổng cộng: ${allCards.length} thẻ`;
+                `Đến hạn hôm nay: ${dueCards.length} thẻ • Đang hiển thị: ${filteredCards.length} thẻ`;
+            document.getElementById("btnPracticeAll").textContent =
+                `🔄 Ôn tập lại toàn bộ (${filteredCards.length} thẻ)`;
 
-            renderStudyStage();
+            if (!keepQueue) {
+                if (dueCards.length > 0) {
+                    practiceMode = "due";
+                    studyQueue = [...dueCards];
+                    studyIndex = 0;
+                    studyTotalInitial = studyQueue.length;
+                    renderStudyStage();
+                } else {
+                    document.getElementById("studyStage").style.display = "none";
+                }
+            }
+
             renderAllGrid();
+        }
+
+        function startPracticeAll(shuffle = false) {
+            if (!filteredCards.length) {
+                alert("Chưa có thẻ nào để ôn tập.");
+                return;
+            }
+            practiceMode = "all";
+            studyQueue = [...filteredCards];
+            if (shuffle) {
+                for (let i = studyQueue.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [studyQueue[i], studyQueue[j]] = [studyQueue[j], studyQueue[i]];
+                }
+            }
+            studyIndex = 0;
+            studyTotalInitial = studyQueue.length;
+            renderStudyStage();
+            document.getElementById("studyStage").scrollIntoView({ behavior: "smooth" });
+        }
+
+        function closeStudyStage() {
+            document.getElementById("studyStage").style.display = "none";
         }
 
         function renderStudyStage() {
             const stage = document.getElementById("studyStage");
-            if (!dueQueue.length) {
+            if (studyIndex >= studyQueue.length) {
                 stage.style.display = "none";
+                if (practiceMode === "all") {
+                    alert("🎉 Tuyệt vời! Bạn đã ôn xong toàn bộ bộ thẻ.");
+                }
                 return;
             }
+
             stage.style.display = "block";
-            const current = dueQueue[0];
+            const current = studyQueue[studyIndex];
             document.getElementById("activeFlipCard").classList.remove("flipped");
+            document.getElementById("studyModeBadge").textContent =
+                practiceMode === "all" ? "🔄 Đang ôn tập lại toàn bộ bộ thẻ" : "📅 Thẻ đến hạn ôn tập hôm nay";
+            document.getElementById("studyCounterText").textContent =
+                `Thẻ ${studyIndex + 1} / ${studyTotalInitial}`;
+
+            const pct = Math.round((studyIndex / Math.max(studyTotalInitial, 1)) * 100);
+            document.getElementById("studyProgressFill").style.width = `${pct}%`;
+
             document.getElementById("cardSubjectTag").textContent = current.subject_name;
             document.getElementById("cardFrontText").textContent = current.front;
             document.getElementById("cardBackText").textContent = current.back;
@@ -239,36 +356,48 @@
 
         function renderAllGrid() {
             const grid = document.getElementById("allCardsGrid");
-            if (!allCards.length) {
-                grid.innerHTML = `<p class="text-sub">Chưa có flashcard nào. Hãy tạo thủ công hoặc dùng AI trích xuất từ slide.</p>`;
+            if (!filteredCards.length) {
+                grid.innerHTML = `<p style="color: var(--text-muted); font-size: 13.5px;">Chưa có flashcard nào trong mục này.</p>`;
                 return;
             }
-            grid.innerHTML = allCards.map(c => `
+            grid.innerHTML = filteredCards.map((c, idx) => `
                 <div class="mini-fc">
                     <div>
-                        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--primary); margin-bottom: 6px;">
+                        <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--primary-dark); margin-bottom: 8px;">
                             <span>${c.subject_name}</span>
                             <span>Ôn lại: ${c.next_review_date}</span>
                         </div>
-                        <h3 style="margin-bottom: 6px;">${c.front}</h3>
-                        <p class="text-sub">${c.back}</p>
+                        <h3 style="font-size: 15.5px; margin-bottom: 8px;">${c.front}</h3>
+                        <p style="font-size: 13.5px; color: var(--text-muted); line-height: 1.55;">${c.back}</p>
                     </div>
-                    <div style="display: flex; justify-content: flex-end;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <button class="btn-secondary btn-sm" onclick="practiceSingleCard(${idx})">▶ Ôn thẻ này</button>
                         <button class="btn-secondary btn-sm" style="color: var(--danger);" onclick="deleteCard(${c.id})">Xóa</button>
                     </div>
                 </div>
             `).join("");
         }
 
+        function practiceSingleCard(startIdx) {
+            practiceMode = "all";
+            studyQueue = filteredCards.slice(startIdx);
+            studyIndex = 0;
+            studyTotalInitial = studyQueue.length;
+            renderStudyStage();
+            document.getElementById("studyStage").scrollIntoView({ behavior: "smooth" });
+        }
+
         async function rateCard(days) {
-            if (!dueQueue.length) return;
-            const current = dueQueue[0];
+            if (studyIndex >= studyQueue.length) return;
+            const current = studyQueue[studyIndex];
             await fetch(`/api/flashcards/${current.id}/review`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ days })
             });
-            await loadFlashcards();
+            studyIndex++;
+            renderStudyStage();
+            await loadFlashcards(true);
         }
 
         async function submitManualCard(e) {
@@ -316,6 +445,17 @@
             await fetch(`/api/flashcards/${id}`, { method: "DELETE" });
             await loadFlashcards();
         }
+
+        // Nhấn Space để lật thẻ nhanh
+        document.addEventListener("keydown", (e) => {
+            if (e.code === "Space" && document.getElementById("studyStage").style.display !== "none") {
+                const tag = (e.target.tagName || "").toLowerCase();
+                if (tag !== "input" && tag !== "textarea") {
+                    e.preventDefault();
+                    document.getElementById("activeFlipCard").classList.toggle("flipped");
+                }
+            }
+        });
 
         loadFlashcards();
     </script>

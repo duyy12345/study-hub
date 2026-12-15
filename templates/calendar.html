@@ -3,409 +3,309 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Hub — Lịch</title>
+    <title>Study Hub — Lịch học & Kế hoạch</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <style>
-        body { overflow-y: auto; height: auto; min-height: 100vh; }
-
-        .cal-wrap {
-            max-width: 1080px;
+        .cal-workspace {
+            max-width: 1140px;
             width: 100%;
-            margin: 24px auto 64px;
-            padding: 0 24px;
+            margin: 0 auto;
             display: grid;
-            grid-template-columns: 380px 1fr;
-            gap: 24px;
-            align-items: start;
+            grid-template-columns: 1.35fr 0.95fr;
+            gap: 20px;
         }
-        @media (max-width: 840px) { .cal-wrap { grid-template-columns: 1fr; } }
+        @media (max-width: 920px) { .cal-workspace { grid-template-columns: 1fr; } }
 
-        .panel-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
-            padding: 24px;
-            box-shadow: var(--shadow-card);
-        }
-
-        /* Lịch tháng thu gọn, mật độ hợp lý */
-        .cal-top {
+        .cal-header-bar {
             display: flex;
-            align-items: center;
             justify-content: space-between;
-            margin-bottom: 16px;
+            align-items: center;
+            margin-bottom: 18px;
         }
 
-        .weekdays {
+        .weekdays-row {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
             text-align: center;
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 700;
             color: var(--text-muted);
-            margin-bottom: 8px;
+            margin-bottom: 10px;
         }
 
-        .days-matrix {
+        .days-grid {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
-            gap: 4px;
+            gap: 8px;
         }
 
-        .d-cell {
-            height: 40px;
-            border-radius: var(--radius-sm);
+        .day-cell {
+            aspect-ratio: 1 / 1;
+            border-radius: 14px;
+            background: var(--bg-canvas);
+            border: 1px solid transparent;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--text-primary);
             cursor: pointer;
-            transition: all var(--transition);
-        }
-        .d-cell:hover:not(.empty) { background: var(--bg-elevated); }
-        .d-cell.empty { cursor: default; }
-        .d-cell.today {
-            color: var(--primary);
-            font-weight: 700;
-            background: var(--primary-soft);
-        }
-        .d-cell.selected {
-            background: var(--primary) !important;
-            color: #ffffff !important;
+            position: relative;
+            font-size: 14px;
             font-weight: 600;
+            color: var(--text-heading);
+            transition: all 0.22s var(--spring);
+        }
+        .day-cell:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+        .day-cell.selected {
+            background: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 8px 18px rgba(16, 185, 129, 0.28);
+        }
+        .day-cell.today:not(.selected) {
+            border-color: var(--primary);
+            color: var(--primary-dark);
+            font-weight: 800;
         }
 
-        .task-dot {
-            width: 5px;
-            height: 5px;
+        .dot-indicator {
+            width: 6px;
+            height: 6px;
             border-radius: 50%;
             background: var(--primary);
-            margin-top: 2px;
+            margin-top: 4px;
         }
-        .d-cell.selected .task-dot { background: #ffffff; }
+        .day-cell.selected .dot-indicator { background: #ffffff; }
 
-        /* Cột phải: Tiêu đề rõ tương phản + Đếm việc còn lại */
-        .agenda-top {
+        .task-card-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--border-color);
-            margin-bottom: 16px;
-        }
-        .agenda-top h2 { color: var(--text-heading); }
-
-        .remain-pill {
-            font-size: 12px;
-            font-weight: 600;
-            padding: 4px 10px;
-            border-radius: 99px;
-            background: var(--primary-soft);
-            color: var(--primary);
-        }
-
-        /* Ô nhập công việc: Ẩn giờ & liên kết cho đến khi bấm vào */
-        .task-composer {
-            background: var(--bg-elevated);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 12px;
-            margin-bottom: 16px;
-            transition: border-color var(--transition);
-        }
-        .task-composer:focus-within { border-color: var(--primary); }
-
-        .composer-extra {
-            display: none;
-            gap: 8px;
-            margin-top: 10px;
-            flex-wrap: wrap;
-        }
-        .task-composer.open .composer-extra { display: flex; }
-
-        .composer-extra input, .composer-extra select {
-            padding: 6px 10px;
-            border-radius: var(--radius-sm);
-            border: 1px solid var(--border-color);
-            background: var(--bg-card);
-            color: var(--text-primary);
-            font-size: 13px;
-            outline: none;
-        }
-
-        /* Danh sách công việc */
-        .task-list {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .task-row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
+            gap: 10px;
             padding: 12px 14px;
-            border-radius: var(--radius-md);
-            background: var(--bg-elevated);
-            border: 1px solid var(--border-color);
-            border-left-width: 4px;
-            transition: all var(--transition);
+            border-radius: 14px;
+            background: var(--bg-canvas);
+            margin-bottom: 10px;
+            transition: transform 0.22s var(--spring);
         }
-        .prio-high { border-left-color: var(--danger); }
-        .prio-med { border-left-color: var(--warning); }
-        .prio-low { border-left-color: var(--primary); }
-
-        .task-row.done { opacity: 0.6; }
-        .task-row.done .t-name { text-decoration: line-through; color: var(--text-muted); }
-
-        .t-info { flex: 1; min-width: 0; }
-        .t-name { font-size: 14px; font-weight: 500; color: var(--text-heading); display: block; }
-        .t-meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
-        .t-meta a { color: var(--primary); text-decoration: none; font-weight: 600; }
-
-        .empty-agenda {
-            text-align: center;
-            padding: 40px 16px;
-            color: var(--text-muted);
+        .task-card-row:hover { transform: translateX(3px); }
+        .task-card-row.done span.t-title {
+            text-decoration: line-through;
+            opacity: 0.6;
         }
     </style>
 </head>
 <body>
-{% set user_name = session.get('full_name', 'User') %}
-<aside class="icon-rail">
-    <a href="/" class="rail-brand" title="Study Hub">S</a>
-    <nav class="rail-nav">
-        <div class="rail-indicator" id="railIndicator"></div>
-        <a href="/" class="rail-btn">🏠<span class="rail-tooltip">Tổng quan</span></a>
-        <a href="/lectures" class="rail-btn active">📚<span class="rail-tooltip">Bài giảng</span></a>
-        <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
-        <a href="/calendar" class="rail-btn">📅<span class="rail-tooltip">Lịch học</span></a>
-        <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
-        <a href="/flashcards" class="rail-btn">🃏<span class="rail-tooltip">Flashcard</span></a>
-        <a href="/reminders" class="rail-btn">📧<span class="rail-tooltip">Nhắc lịch</span></a>
-    </nav>
-</aside>
+    {% set user_name = session.get('full_name', 'User') %}
 
-<div class="app-shell">
-    <header class="floating-header">
-        <div class="page-title-group">
-            <h1>Thư viện Bài giảng</h1>
+    <aside class="icon-rail">
+        <a href="/" class="rail-brand" title="Study Hub">S</a>
+        <nav class="rail-nav">
+            <div class="rail-indicator" id="railIndicator"></div>
+            <a href="/" class="rail-btn">🏠<span class="rail-tooltip">Tổng quan</span></a>
+            <a href="/lectures" class="rail-btn">📚<span class="rail-tooltip">Bài giảng</span></a>
+            <a href="/notes" class="rail-btn">📝<span class="rail-tooltip">Ghi chú</span></a>
+            <a href="/calendar" class="rail-btn active">📅<span class="rail-tooltip">Lịch học</span></a>
+            <a href="/pomodoro" class="rail-btn">⏱️<span class="rail-tooltip">Tập trung</span></a>
+            <a href="/flashcards" class="rail-btn">🃏<span class="rail-tooltip">Flashcard</span></a>
+            <a href="/reminders" class="rail-btn">📧<span class="rail-tooltip">Nhắc lịch</span></a>
+        </nav>
+    </aside>
+
+    <div class="app-shell">
+        <header class="floating-header">
+            <div class="page-title-group">
+                <h1>Lịch học & Kế hoạch</h1>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn-secondary btn-sm" onclick="jumpToToday()">Hôm nay</button>
+                <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)">🌙</button>
+                <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
+                    {{ user_name[0] | upper }}
+                </button>
+                <div class="avatar-menu" id="avatarMenu">
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
+                    </div>
+                    <a href="/logout">🚪 Đăng xuất</a>
+                </div>
+            </div>
+        </header>
+
+        <div class="viewport-scroll">
+            <div class="cal-workspace">
+                <!-- BẢNG LỊCH THÁNG -->
+                <section class="bento-card stagger-item">
+                    <div class="cal-header-bar">
+                        <h2 id="monthYearLabel" style="font-size: 18px;">Tháng</h2>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn-secondary btn-sm" onclick="changeMonth(-1)">← Tháng trước</button>
+                            <button class="btn-secondary btn-sm" onclick="changeMonth(1)">Tháng sau →</button>
+                        </div>
+                    </div>
+
+                    <div class="weekdays-row">
+                        <div>CN</div><div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div>
+                    </div>
+                    <div class="days-grid" id="calendarGrid"></div>
+                </section>
+
+                <!-- DANH SÁCH CÔNG VIỆC NGÀY ĐANG CHỌN -->
+                <section class="bento-card stagger-item">
+                    <h3 id="selectedDateHeading" style="font-size: 16px; margin-bottom: 14px;">Công việc trong ngày</h3>
+
+                    <form onsubmit="addTask(event)" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+                        <input type="text" id="newTaskTitle" class="input-field" required placeholder="Thêm việc cần làm (VD: Ôn chương 2 AI)...">
+                        <div style="display: flex; gap: 8px;">
+                            <input type="time" id="newTaskTime" class="input-field" style="width: 135px;" title="Giờ nhắc lịch qua Gmail">
+                            <select id="newTaskLecture" class="input-field" style="flex: 1;">
+                                <option value="">Gắn bài giảng (tùy chọn)</option>
+                                {% for lec in lectures %}
+                                <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn-primary" style="justify-content: center;">+ Thêm vào lịch</button>
+                    </form>
+
+                    <div id="dayTasksList"></div>
+                </section>
+            </div>
         </div>
-        <div class="header-actions">
-            <button class="circle-action" id="themeToggleBtn" onclick="toggleTheme(event)" title="Đổi giao diện">🌙</button>
-            <button class="circle-action" onclick="toggleAvatarMenu(event)" style="background: var(--primary); color: #fff; font-weight: 700;">
-                {{ user_name[0] | upper }}
-            </button>
-            <div class="avatar-menu" id="avatarMenu">
-                <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;">
-                    <div style="font-weight: 700; font-size: 13px; color: var(--text-heading);">{{ user_name }}</div>
-                </div>
-                <a href="/logout">🚪 Đăng xuất</a>
-            </div>
-        </div>
-    </header>
-    <!-- Giữ nguyên nội dung chính của từng trang ở đây -->
-
-    <main class="cal-wrap">
-        <!-- LỊCH THÁNG GỌN -->
-        <section class="panel-card">
-            <div class="cal-top">
-                <h3 id="monthLabel"></h3>
-                <div style="display: flex; gap: 6px;">
-                    <button class="btn-secondary btn-sm" onclick="shiftMonth(-1)">‹</button>
-                    <button class="btn-secondary btn-sm" onclick="jumpToday()">Hôm nay</button>
-                    <button class="btn-secondary btn-sm" onclick="shiftMonth(1)">›</button>
-                </div>
-            </div>
-            <div class="weekdays">
-                <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
-            </div>
-            <div class="days-matrix" id="daysMatrix"></div>
-        </section>
-
-        <!-- DANH SÁCH VIỆC TRONG NGÀY -->
-        <section class="panel-card">
-            <div class="agenda-top">
-                <h2 id="dayHeading">Hôm nay</h2>
-                <span class="remain-pill" id="remainCounter">0 việc còn lại</span>
-            </div>
-
-            <form class="task-composer" id="taskComposer">
-                <input type="text" id="taskTitleInput" class="input-field" style="background: var(--bg-card);" required
-                       placeholder="Thêm việc cần làm..." onfocus="document.getElementById('taskComposer').classList.add('open')">
-                <div class="composer-extra">
-                    <input type="time" id="taskTimeInput" title="Giờ nhắc">
-                    <select id="taskPrioInput">
-                        <option value="low">Ưu tiên: Thấp</option>
-                        <option value="med">Ưu tiên: Trung bình</option>
-                        <option value="high">Ưu tiên: Cao</option>
-                    </select>
-                    <select id="taskLecInput" style="flex: 1; min-width: 140px;">
-                        <option value="">Liên kết bài giảng...</option>
-                        {% for lec in lectures %}
-                        <option value="{{ lec.id }}">{{ lec.subject_name }} — {{ lec.title }}</option>
-                        {% endfor %}
-                    </select>
-                    <button type="submit" class="btn-primary btn-sm">Thêm</button>
-                </div>
-            </form>
-
-            <ul class="task-list" id="taskList"></ul>
-        </section>
-    </main>
+    </div>
 
     <script>
-        let viewDate = new Date();
-        const todayISO = toISO(new Date());
-        let selectedISO = todayISO;
-        let allTasks = [];
+        const now = new Date();
+        let viewYear = now.getFullYear();
+        let viewMonth = now.getMonth();
+        let selectedDate = formatIsoDate(now);
+        let allTasksSummary = [];
 
-        function toISO(d) {
-            const off = d.getTimezoneOffset();
-            return new Date(d.getTime() - off * 60000).toISOString().split("T")[0];
+        function formatIsoDate(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, "0");
+            const day = String(d.getDate()).padStart(2, "0");
+            return `${y}-${m}-${day}`;
         }
 
-        function packTaskTitle(prio, raw) {
-            return `[P:${prio}] ${raw}`;
-        }
-
-        function unpackTaskTitle(stored) {
-            const m = (stored || "").match(/^\[P:(high|med|low)\] (.*)$/);
-            if (m) return { prio: m[1], text: m[2] };
-            return { prio: "low", text: stored || "" };
-        }
-
-        async function refreshCalendar() {
+        async function loadAllTaskDots() {
             const res = await fetch("/api/tasks");
-            allTasks = await res.json();
-            renderCalendarMatrix();
-            loadTasksForDate(selectedISO);
+            if (res.ok) {
+                allTasksSummary = await res.json();
+                renderCalendar();
+            }
         }
 
-        function renderCalendarMatrix() {
-            const y = viewDate.getFullYear();
-            const m = viewDate.getMonth();
-            document.getElementById("monthLabel").textContent = `Tháng ${m + 1}, ${y}`;
+        function renderCalendar() {
+            const label = document.getElementById("monthYearLabel");
+            label.textContent = `Tháng ${viewMonth + 1}, ${viewYear}`;
 
-            const first = new Date(y, m, 1).getDay();
-            const pad = first === 0 ? 6 : first - 1;
-            const totalDays = new Date(y, m + 1, 0).getDate();
-            const busyDates = new Set(allTasks.filter(t => !t.is_done).map(t => t.due_date));
+            const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+            const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+            const todayIso = formatIsoDate(new Date());
 
-            const grid = document.getElementById("daysMatrix");
+            const grid = document.getElementById("calendarGrid");
             grid.innerHTML = "";
 
-            for (let i = 0; i < pad; i++) grid.innerHTML += `<div class="d-cell empty"></div>`;
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div></div>`;
+            }
 
-            for (let d = 1; d <= totalDays; d++) {
-                const iso = toISO(new Date(y, m, d));
+            for (let d = 1; d <= daysInMonth; d++) {
+                const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                const hasPending = allTasksSummary.some(t => t.due_date === iso && !t.is_done);
+                const isSelected = iso === selectedDate;
+                const isToday = iso === todayIso;
+
                 const cell = document.createElement("div");
-                cell.className = `d-cell ${iso === todayISO ? "today" : ""} ${iso === selectedISO ? "selected" : ""}`;
-                cell.innerHTML = `<span>${d}</span>${busyDates.has(iso) ? '<span class="task-dot"></span>' : ''}`;
-                cell.onclick = () => {
-                    selectedISO = iso;
-                    renderCalendarMatrix();
-                    loadTasksForDate(iso);
-                };
+                cell.className = `day-cell ${isSelected ? "selected" : ""} ${isToday ? "today" : ""}`;
+                cell.onclick = () => selectDay(iso);
+                cell.innerHTML = `<span>${d}</span>${hasPending ? `<span class="dot-indicator"></span>` : ""}`;
                 grid.appendChild(cell);
             }
         }
 
-        async function loadTasksForDate(iso) {
-            const [y, m, d] = iso.split("-");
-            document.getElementById("dayHeading").textContent =
-                iso === todayISO ? `Hôm nay, ${d}/${m}` : `Ngày ${d}/${m}/${y}`;
+        function changeMonth(delta) {
+            viewMonth += delta;
+            if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+            if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+            renderCalendar();
+        }
+
+        function jumpToToday() {
+            const t = new Date();
+            viewYear = t.getFullYear();
+            viewMonth = t.getMonth();
+            selectDay(formatIsoDate(t));
+        }
+
+        async function selectDay(iso) {
+            selectedDate = iso;
+            document.getElementById("selectedDateHeading").textContent = `📅 Lịch ngày ${iso}`;
+            renderCalendar();
 
             const res = await fetch(`/api/tasks?date=${iso}`);
-            const listData = await res.json();
-            const ul = document.getElementById("taskList");
-            ul.innerHTML = "";
+            const tasks = await res.json();
+            const box = document.getElementById("dayTasksList");
 
-            const remaining = listData.filter(t => !t.is_done).length;
-            document.getElementById("remainCounter").textContent = `${remaining} việc còn lại`;
-
-            if (!listData.length) {
-                ul.innerHTML = `
-                    <div class="empty-agenda">
-                        <div style="font-size: 28px; margin-bottom: 8px;">📋</div>
-                        <div>Chưa có việc nào, thêm việc đầu tiên nhé!</div>
-                    </div>
-                `;
+            if (!tasks.length) {
+                box.innerHTML = `<p style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 20px 0;">Chưa có công việc nào trong ngày này.</p>`;
                 return;
             }
 
-            listData.forEach(t => {
-                const { prio, text } = unpackTaskTitle(t.title);
-                const li = document.createElement("li");
-                li.className = `task-row prio-${prio} ${t.is_done ? "done" : ""}`;
-
-                const timeTag = t.start_time ? `<span>🕒 ${t.start_time}</span>` : "";
-                const lecTag = t.lecture_id ? `<a href="/lectures?lecture=${t.lecture_id}">📚 ${t.lecture_title}</a>` : "";
-
-                li.innerHTML = `
-                    <input type="checkbox" style="accent-color: var(--primary); width: 16px; height: 16px;" ${t.is_done ? "checked" : ""} onchange="toggleTaskDone(${t.id})">
-                    <div class="t-info">
-                        <span class="t-name">${text}</span>
-                        ${(timeTag || lecTag) ? `<div class="t-meta">${timeTag}${lecTag}</div>` : ""}
+            box.innerHTML = tasks.map(t => `
+                <div class="task-card-row ${t.is_done ? "done" : ""}">
+                    <div style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;" onclick="toggleTask(${t.id})">
+                        <input type="checkbox" ${t.is_done ? "checked" : ""} style="margin-top: 4px;">
+                        <div>
+                            <span class="t-title" style="font-size: 14px; font-weight: 600; color: var(--text-heading); display: block;">
+                                ${t.start_time ? `<b style="color: var(--primary-dark);">[${t.start_time}]</b> ` : ""}${t.title}
+                            </span>
+                            ${t.lecture_title ? `<span style="font-size: 11.5px; color: var(--primary-dark);">📚 ${t.lecture_title}</span>` : ""}
+                        </div>
                     </div>
-                    <button class="btn-secondary btn-sm" style="color: var(--danger); padding: 4px 8px;" onclick="removeTask(${t.id})">✕</button>
-                `;
-                ul.appendChild(li);
-            });
+                    <button class="btn-secondary btn-sm" style="color: var(--danger);" onclick="deleteTask(${t.id})">✕</button>
+                </div>
+            `).join("");
         }
 
-        document.getElementById("taskComposer").addEventListener("submit", async (e) => {
+        async function addTask(e) {
             e.preventDefault();
-            const titleIn = document.getElementById("taskTitleInput");
-            const raw = titleIn.value.trim();
-            if (!raw) return;
+            const title = document.getElementById("newTaskTitle").value.trim();
+            const start_time = document.getElementById("newTaskTime").value;
+            const lecture_id = document.getElementById("newTaskLecture").value;
+            if (!title) return;
 
-            const prio = document.getElementById("taskPrioInput").value;
             await fetch("/api/tasks", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    title: packTaskTitle(prio, raw),
-                    due_date: selectedISO,
-                    start_time: document.getElementById("taskTimeInput").value,
-                    lecture_id: document.getElementById("taskLecInput").value
-                })
+                body: JSON.stringify({ title, due_date: selectedDate, start_time, lecture_id })
             });
 
-            titleIn.value = "";
-            document.getElementById("taskTimeInput").value = "";
-            document.getElementById("taskComposer").classList.remove("open");
-            await refreshCalendar();
-        });
+            document.getElementById("newTaskTitle").value = "";
+            document.getElementById("newTaskTime").value = "";
+            await loadAllTaskDots();
+            await selectDay(selectedDate);
+        }
 
-        async function toggleTaskDone(id) {
+        async function toggleTask(id) {
             await fetch(`/api/tasks/${id}/toggle`, { method: "POST" });
-            await refreshCalendar();
+            await loadAllTaskDots();
+            await selectDay(selectedDate);
         }
 
-        async function removeTask(id) {
+        async function deleteTask(id) {
             await fetch(`/api/tasks/${id}`, { method: "DELETE" });
-            await refreshCalendar();
+            await loadAllTaskDots();
+            await selectDay(selectedDate);
         }
 
-        function shiftMonth(delta) {
-            viewDate.setMonth(viewDate.getMonth() + delta);
-            renderCalendarMatrix();
-        }
-
-        function jumpToday() {
-            viewDate = new Date();
-            selectedISO = todayISO;
-            renderCalendarMatrix();
-            loadTasksForDate(selectedISO);
-        }
-
-        refreshCalendar();
+        loadAllTaskDots();
+        selectDay(selectedDate);
     </script>
 </body>
 </html>
