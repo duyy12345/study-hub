@@ -363,7 +363,7 @@
         </nav>
 
         <div class="top-right">
-            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()">☀️</button>
+            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme(event)">☀️</button>
             <button class="avatar-trigger" onclick="toggleAvatarMenu(event)">
                 <div class="avatar-circle">{{ user_name[0] | upper }}</div>
                 <span class="avatar-name">{{ user_name }}</span>
@@ -421,7 +421,7 @@
                     <div class="keep-toolbar">
                         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                             <div class="palette" id="newPalette">
-                                <span class="swatch active" data-color="default" style="background: #1e293b;" onclick="selectNewColor('default', this)" title="Mặc định"></span>
+                                <span class="swatch active" data-color="default" style="background: #10b981;" onclick="selectNewColor('default', this)" title="Mặc định"></span>
                                 <span class="swatch" data-color="#312e81" style="background: #312e81;" onclick="selectNewColor('#312e81', this)" title="Indigo đậm"></span>
                                 <span class="swatch" data-color="#064e3b" style="background: #064e3b;" onclick="selectNewColor('#064e3b', this)" title="Xanh ngọc"></span>
                                 <span class="swatch" data-color="#78350f" style="background: #78350f;" onclick="selectNewColor('#78350f', this)" title="Hổ phách"></span>

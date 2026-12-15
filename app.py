@@ -290,6 +290,71 @@ def home():
         pending_tasks=pending_tasks,
         due_cards=due_cards
     )
+    
+    @app.route("/api/dashboard-overview")
+    @login_required
+    def dashboard_overview():
+        uid = session["user_id"]
+    today = vn_now().date()
+    today_str = today.strftime("%Y-%m-%d")
+    start_7d = (today - timedelta(days=6)).strftime("%Y-%m-%d")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT COUNT(*) AS total, COALESCE(SUM(is_reviewed), 0) AS done FROM lectures WHERE user_id = %s", (uid,))
+    lec_row = cursor.fetchone()
+
+    cursor.execute("SELECT COUNT(*) AS total FROM keep_notes WHERE user_id = %s", (uid,))
+    note_count = cursor.fetchone()["total"]
+
+    cursor.execute("SELECT COUNT(*) AS total, COALESCE(SUM(is_done), 0) AS done FROM tasks WHERE user_id = %s", (uid,))
+    task_row = cursor.fetchone()
+
+    cursor.execute("SELECT COUNT(*) AS total FROM flashcards WHERE user_id = %s", (uid,))
+    fc_total = cursor.fetchone()["total"]
+
+    cursor.execute("SELECT COUNT(*) AS due FROM flashcards WHERE user_id = %s AND next_review_date <= %s", (uid, today_str))
+    fc_due = cursor.fetchone()["due"]
+
+    # Lấy số phút học từng ngày trong 7 ngày gần nhất cho biểu đồ cột
+    cursor.execute("""
+        SELECT studied_date, COALESCE(SUM(minutes), 0) AS mins
+        FROM study_sessions
+        WHERE user_id = %s AND studied_date >= %s
+        GROUP BY studied_date
+    """, (uid, start_7d))
+    session_map = {r["studied_date"]: int(r["mins"]) for r in cursor.fetchall()}
+
+    # Lấy 5 công việc gần nhất hôm nay
+    cursor.execute("""
+        SELECT id, title, start_time, is_done
+        FROM tasks
+        WHERE user_id = %s AND due_date = %s
+        ORDER BY is_done ASC, start_time ASC
+        LIMIT 5
+    """, (uid, today_str))
+    today_tasks = cursor.fetchall()
+    conn.close()
+
+    daily_bars = []
+    for i in range(6, -1, -1):
+        d = today - timedelta(days=i)
+        iso = d.strftime("%Y-%m-%d")
+        daily_bars.append({
+            "label": d.strftime("%d/%m"),
+            "minutes": session_map.get(iso, 0),
+            "is_today": i == 0
+        })
+
+    return jsonify({
+        "lectures": {"total": int(lec_row["total"]), "done": int(lec_row["done"])},
+        "notes": int(note_count),
+        "tasks": {"total": int(task_row["total"]), "done": int(task_row["done"])},
+        "flashcards": {"total": int(fc_total), "due": int(fc_due)},
+        "daily_bars": daily_bars,
+        "today_tasks": today_tasks
+    })
 
 
 @app.route("/lectures")
