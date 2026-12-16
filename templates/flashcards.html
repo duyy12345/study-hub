@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Study Hub — Flashcard & Kiểm tra Slide</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/polish.css') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/polish.js') }}"></script>
     <style>
         .fc-container {
             max-width: 1080px;
@@ -496,10 +498,12 @@
 
         function switchHubMode(mode) {
             const isFc = mode === "flashcards";
-            document.getElementById("flashcardsView").style.display = isFc ? "block" : "none";
-            document.getElementById("quizView").style.display = isFc ? "none" : "block";
-            document.getElementById("tabBtnFlashcards").classList.toggle("active", isFc);
-            document.getElementById("tabBtnQuiz").classList.toggle("active", !isFc);
+            vt(() => {
+                document.getElementById("flashcardsView").style.display = isFc ? "block" : "none";
+                document.getElementById("quizView").style.display = isFc ? "none" : "block";
+                document.getElementById("tabBtnFlashcards").classList.toggle("active", isFc);
+                document.getElementById("tabBtnQuiz").classList.toggle("active", !isFc);
+            });
         }
 
         async function loadFlashcards(keepQueue = false) {
