@@ -503,11 +503,17 @@
         }
 
         async function loadFlashcards(keepQueue = false) {
-            const res = await fetch("/api/flashcards");
-            const data = await res.json();
-            allCards = data.cards;
-            todayStr = data.today;
-            applySubjectFilter(keepQueue);
+            try {
+                const res = await fetch("/api/flashcards");
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+                allCards = data.cards || [];
+                todayStr = data.today;
+                applySubjectFilter(keepQueue);
+            } catch (err) {
+                document.getElementById("dueSummary").textContent = "⚠️ Lỗi tải thẻ: " + err.message;
+                console.error(err);
+            }
         }
 
         function applySubjectFilter(keepQueue = false) {
@@ -595,11 +601,11 @@
                 <div class="mini-fc">
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--primary-dark); margin-bottom: 8px;">
-                            <span>${c.subject_name}</span>
+                            <span>${escapeHtml(c.subject_name)}</span>
                             <span>Ôn lại: ${c.next_review_date}</span>
                         </div>
-                        <h3 style="font-size: 15.5px; margin-bottom: 8px;">${c.front}</h3>
-                        <p style="font-size: 13.5px; color: var(--text-muted); line-height: 1.55;">${c.back}</p>
+                        <h3 style="font-size: 15.5px; margin-bottom: 8px;">${escapeHtml(c.front)}</h3>
+                        <p style="font-size: 13.5px; color: var(--text-muted); line-height: 1.55;">${escapeHtml(c.back)}</p>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <button class="btn-secondary btn-sm" onclick="practiceSingleCard(${idx})">▶ Ôn thẻ này</button>
@@ -655,21 +661,25 @@
             btn.textContent = "⏳ Đang quét toàn bộ slide...";
             btn.disabled = true;
 
-            const res = await fetch("/api/flashcards/generate-from-lecture", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ lecture_id: lecId })
-            });
-            const data = await res.json();
-            btn.textContent = "Tạo 15–20 thẻ";
-            btn.disabled = false;
-
-            if (res.ok) {
-                document.getElementById("aiFcModal").classList.remove("show");
-                alert(`✅ Đã tạo thành công ${data.created} flashcard bao phủ toàn bộ slide!`);
-                await loadFlashcards();
-            } else {
-                alert(data.error || "Lỗi tạo thẻ AI");
+            try {
+                const res = await fetch("/api/flashcards/generate-from-lecture", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ lecture_id: lecId })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById("aiFcModal").classList.remove("show");
+                    alert(`✅ Đã tạo thành công ${data.created} flashcard bao phủ toàn bộ slide!`);
+                    await loadFlashcards();
+                } else {
+                    alert(data.error || "Lỗi tạo thẻ AI");
+                }
+            } catch (err) {
+                alert("Lỗi kết nối hoặc server: " + err.message);
+            } finally {
+                btn.textContent = "Tạo 15–20 thẻ";
+                btn.disabled = false;
             }
         }
 
@@ -686,12 +696,6 @@
         let quizElapsedSecs = 0;
 
         async function generateRandomQuiz() {
-                        } catch (err) {
-                alert("Lỗi kết nối hoặc server: " + err.message);
-            } finally {
-                btn.textContent = "🎲 Tạo đề kiểm tra ngẫu nhiên";
-                btn.disabled = false;
-            }
             const lecId = document.getElementById("quizLectureSelect").value;
             const count = parseInt(document.getElementById("quizQuestionCount").value, 10);
             if (!lecId) {
@@ -727,6 +731,8 @@
                 renderQuizQuestions();
                 startQuizTimer();
                 document.getElementById("quizActiveArea").scrollIntoView({ behavior: "smooth" });
+            } catch (err) {
+                alert("Lỗi kết nối hoặc server: " + err.message);
             } finally {
                 btn.textContent = "🎲 Tạo đề kiểm tra ngẫu nhiên";
                 btn.disabled = false;

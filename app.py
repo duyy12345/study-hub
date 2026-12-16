@@ -8,7 +8,6 @@ import random
 from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from google.genai import types
 
 import pymupdf
 import requests
@@ -17,6 +16,7 @@ from flask import (
     redirect, url_for, session, send_file
 )
 from google import genai
+from google.genai import types
 from pptx import Presentation
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -71,10 +71,12 @@ def get_gemini_client():
         return None
     return genai.Client(api_key=api_key)
 
+
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 def call_gemini_flash(prompt):
+    """Gọi Gemini và ép trả về JSON thuần."""
     client = get_gemini_client()
     if not client:
         raise RuntimeError("Chưa cấu hình GEMINI_API_KEY.")
@@ -84,6 +86,30 @@ def call_gemini_flash(prompt):
         config=types.GenerateContentConfig(response_mime_type="application/json"),
     )
     return response.text
+
+
+def parse_json_list(raw):
+    """Parse phản hồi AI thành list, chấp nhận cả khi AI bọc trong ```json hoặc trong object."""
+    cleaned = (raw or "").strip()
+    cleaned = cleaned.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    data = json.loads(cleaned)
+    if isinstance(data, dict):
+        for value in data.values():
+            if isinstance(value, list):
+                return value
+        raise ValueError("Phản hồi AI không chứa danh sách hợp lệ.")
+    if not isinstance(data, list):
+        raise ValueError("Phản hồi AI không đúng định dạng danh sách.")
+    return data
+
+
+def iso_date(value):
+    """Chuẩn hoá date/datetime thành chuỗi YYYY-MM-DD để JSON và JS so sánh được."""
+    if hasattr(value, "strftime"):
+        return value.strftime("%Y-%m-%d")
+    return value
+
+
 
 def send_gmail_notification(to_email, subject, body_text):
     sender_email = os.environ.get("GMAIL_SENDER", "").strip()
@@ -160,51 +186,6 @@ def login_required(f):
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return decorated
-
-
-# ==================== BACKGROUND TELEGRAM REMINDER WORKER ====================
-
-def telegram_reminder_loop():
-    while True:
-        try:
-            now = vn_now()
-            today_str = now.strftime("%Y-%m-%d")
-            current_hm = now.strftime("%H:%M")
-            soon_hm = (now + timedelta(minutes=15)).strftime("%H:%M")
-
-            conn = get_db_connection()
-            cursor = conn.cursor()
-            cursor.execute("""
-                SELECT tasks.id, tasks.title, tasks.start_time, users.telegram_chat_id
-                FROM tasks
-                JOIN users ON tasks.user_id = users.id
-                WHERE tasks.due_date = %s
-                  AND tasks.is_done = 0
-                  AND tasks.notified = 0
-                  AND tasks.start_time IS NOT NULL
-                  AND tasks.start_time != ''
-                  AND users.telegram_chat_id IS NOT NULL
-                  AND users.telegram_chat_id != ''
-            """, (today_str,))
-            due_tasks = cursor.fetchall()
-
-            for t in due_tasks:
-                st = t["start_time"]
-                if current_hm <= st <= soon_hm:
-                    clean_title = t["title"].split("] ", 1)[-1] if "] " in t["title"] else t["title"]
-                    msg = f"⏰ <b>Nhắc lịch Study Hub</b>\nCông việc: <b>{clean_title}</b>\nGiờ bắt đầu: <code>{st}</code>"
-                    ok, _ = send_telegram_message(t["telegram_chat_id"], msg)
-                    if ok:
-                        cursor.execute("UPDATE tasks SET notified = 1 WHERE id = %s", (t["id"],))
-            conn.commit()
-            conn.close()
-        except Exception:
-            pass
-        time.sleep(60)
-
-
-if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
-    threading.Thread(target=telegram_reminder_loop, daemon=True).start()
 
 
 # ==================== AUTHENTICATION ====================
@@ -305,11 +286,11 @@ def home():
         pending_tasks=pending_tasks,
         due_cards=due_cards
     )
-    
-    @app.route("/api/dashboard-overview")
-    @login_required
-    def dashboard_overview():
-        uid = session["user_id"]
+
+@app.route("/api/dashboard-overview")
+@login_required
+def dashboard_overview():
+    uid = session["user_id"]
     today = vn_now().date()
     today_str = today.strftime("%Y-%m-%d")
     start_7d = (today - timedelta(days=6)).strftime("%Y-%m-%d")
@@ -370,6 +351,8 @@ def home():
         "daily_bars": daily_bars,
         "today_tasks": today_tasks
     })
+
+
 
 
 @app.route("/lectures")
@@ -735,6 +718,8 @@ def get_flashcards():
     """, (uid, today_str))
     cards = cursor.fetchall()
     conn.close()
+    for c in cards:
+        c["next_review_date"] = iso_date(c.get("next_review_date"))
     return jsonify({"today": today_str, "cards": cards})
 
 
@@ -793,8 +778,7 @@ def generate_flashcards_from_lecture():
 
     try:
         raw = call_gemini_flash(prompt)
-        cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        items = json.loads(cleaned)
+        items = parse_json_list(raw)
         today_str = vn_now().strftime("%Y-%m-%d")
         inserted = 0
         for item in items[:20]:
@@ -802,7 +786,7 @@ def generate_flashcards_from_lecture():
             back = str(item.get("back", "")).strip()
             if front and back:
                 cursor.execute(
-                    "INSERT INTO flashcards (user_id, subject_id, front, back, next_review_date) VALUES (%s, %s, %s, %s, %s)",
+                    "INSERT INTO flashcards (user_id, subject_id, front, back, interval_days, next_review_date) VALUES (%s, %s, %s, %s, 1, %s)",
                     (uid, lec["subject_id"], front, back, today_str)
                 )
                 inserted += 1
@@ -817,13 +801,16 @@ def generate_flashcards_from_lecture():
 @app.route("/api/flashcards/generate-quiz", methods=["POST"])
 @login_required
 def generate_quiz_from_lecture():
-    if not GEMINI_API_KEY:
+    if not get_gemini_client():
         return jsonify({"error": "Chưa cấu hình GEMINI_API_KEY."}), 500
 
     uid = session["user_id"]
     data = request.get_json(silent=True) or {}
     lecture_id = data.get("lecture_id")
-    question_count = min(max(int(data.get("count", 12)), 10), 15)
+    try:
+        question_count = min(max(int(data.get("count", 12)), 10), 15)
+    except (TypeError, ValueError):
+        question_count = 12
     seed_nonce = random.randint(100000, 999999)
 
     conn = get_db_connection()
@@ -855,12 +842,14 @@ def generate_quiz_from_lecture():
 
     try:
         raw = call_gemini_flash(prompt)
-        cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        questions = json.loads(cleaned)
+        questions = parse_json_list(raw)
         valid_questions = []
         for q in questions[:15]:
             opts = q.get("options", [])
-            c_idx = int(q.get("correct_index", 0))
+            try:
+                c_idx = int(q.get("correct_index", 0))
+            except (TypeError, ValueError):
+                continue
             if q.get("question") and len(opts) == 4 and 0 <= c_idx < 4:
                 # Xáo trộn ngẫu nhiên thứ tự 4 đáp án trên server để chống học vẹt vị trí
                 correct_text = opts[c_idx]
@@ -875,6 +864,8 @@ def generate_quiz_from_lecture():
                     "explanation": str(q.get("explanation", "")).strip()
                 })
         random.shuffle(valid_questions)
+        if not valid_questions:
+            return jsonify({"error": "AI không tạo được câu hỏi hợp lệ, hãy bấm tạo lại."}), 502
         return jsonify({"lecture_title": lec["title"], "questions": valid_questions})
     except Exception as e:
         return jsonify({"error": f"Lỗi tạo đề kiểm tra AI: {str(e)}"}), 500
