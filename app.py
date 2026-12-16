@@ -8,6 +8,7 @@ import random
 from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from functools import wraps
+from google.genai import types
 
 import pymupdf
 import requests
@@ -70,6 +71,19 @@ def get_gemini_client():
         return None
     return genai.Client(api_key=api_key)
 
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+
+def call_gemini_flash(prompt):
+    client = get_gemini_client()
+    if not client:
+        raise RuntimeError("Chưa cấu hình GEMINI_API_KEY.")
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(response_mime_type="application/json"),
+    )
+    return response.text
 
 def send_gmail_notification(to_email, subject, body_text):
     sender_email = os.environ.get("GMAIL_SENDER", "").strip()
@@ -752,7 +766,7 @@ def create_flashcard():
 @app.route("/api/flashcards/generate-from-lecture", methods=["POST"])
 @login_required
 def generate_flashcards_from_lecture():
-    if not GEMINI_API_KEY:
+    if not get_gemini_client():
         return jsonify({"error": "Chưa cấu hình GEMINI_API_KEY."}), 500
 
     uid = session["user_id"]

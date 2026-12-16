@@ -686,6 +686,12 @@
         let quizElapsedSecs = 0;
 
         async function generateRandomQuiz() {
+                        } catch (err) {
+                alert("Lỗi kết nối hoặc server: " + err.message);
+            } finally {
+                btn.textContent = "🎲 Tạo đề kiểm tra ngẫu nhiên";
+                btn.disabled = false;
+            }
             const lecId = document.getElementById("quizLectureSelect").value;
             const count = parseInt(document.getElementById("quizQuestionCount").value, 10);
             if (!lecId) {
